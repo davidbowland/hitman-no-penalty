@@ -1,0 +1,337 @@
+#pragma once
+
+#include "DeathRestart.h"
+#include "ExitGuard.h"
+#include "PendingExit.h"
+#include "SafehouseArrival.h"
+#include "HardcoreToggle.h"
+#include "PrestigeRestart.h"
+#include "QuickStart.h"
+#include "Territory.h"
+#include "Tools.h"
+#include "TouchScroll.h"
+#include "Debounce.h"
+#include "ScreenNotice.h"
+#include "Watch.h"
+#include "NoPenaltyState.h"
+#include "NpLogTopics.h"
+
+#include <IPluginInterface.h>
+
+#include <Glacier/SGameUpdateEvent.h>
+#include <Glacier/ZEntity.h>
+#include <Glacier/ZLevelManager.h>
+#include <Glacier/ZObject.h>
+#include <Glacier/ZResource.h>
+#include <Glacier/ZScene.h>
+
+#include <array>
+#include <atomic>
+#include <cstdint>
+#include <filesystem>
+#include <mutex>
+#include <optional>
+#include <map>
+#include <string>
+#include <system_error>
+#include <string_view>
+#include <vector>
+
+class ZAchievementManagerSimple;
+class ZDynamicPageController;
+class ZHttpResultDynamicObject;
+
+// The plugin. Each feature sits behind a [settings] key (kNpSettings):
+// - auto_arm_exit: the pause menu's Exit arms np::ExitGuard, which blocks the mission's penalties through its
+//   teardown and protects the next safehouse visit, surviving a game restart through np::PendingExit.
+// - auto_restart_on_death, auto_restart_on_hardcore_prestige_fail: restart the mission instead of failing it
+//   (DeathRestart.h, PrestigeRestart.h).
+// - keep_tools_on_hardcore_toggle, keep_on_abort_campaign: np::HardcoreToggleGuard.
+// - pause_restart, freelancer_straight_to_safehouse: menu files in the mod's patch package (PauseRestart.h,
+//   QuickStart.h).
+// - showdown_reminder: the showdown notice (np::ScreenNotice, drawn in OnDrawUI).
+// Everything else the hooks see is only logged.
+class NoPenalty : public IPluginInterface {
+public:
+    ~NoPenalty() override;
+
+    void Init() override;
+    void OnEngineInitialized() override;
+    void OnDrawMenu() override;
+    void OnDrawUI(bool p_HasFocus) override;
+
+private:
+    // What the overlay shows; written by the hooks, copied by the render
+    // thread, both under m_SnapshotMutex.
+    struct OverlaySnapshot {
+        std::string scene;
+        bool isMission = false;
+        bool isPlaying = false; // the scene reached eLoading_ScenePlaying
+        // The pause-menu Restart's state; set in Init, and may be replaced by the partition detour or at a
+        // scene load (MenuPackageGlue.cpp).
+        std::string pauseRestart;
+        // The main menu's Freelancer shortcut's state; set in Init, and may be replaced at the first scene load
+        // (MenuPackageGlue.cpp).
+        std::string quickStart;
+    };
+
+    DECLARE_PLUGIN_DETOUR(NoPenalty, bool, SignalOutputPin, ZEntityRef entity, uint32_t pinId, const ZObjectRef& data);
+    DECLARE_PLUGIN_DETOUR(NoPenalty, bool, SignalInputPin, ZEntityRef entity, uint32_t pinId, const ZObjectRef& data);
+    DECLARE_PLUGIN_DETOUR(NoPenalty, bool, ZEntitySceneContext_LoadScene, ZEntitySceneContext* th,
+                          SSceneInitParameters& parameters);
+    DECLARE_PLUGIN_DETOUR(NoPenalty, void, ZEntitySceneContext_ClearScene, ZEntitySceneContext* th,
+                          bool bFullyUnloadScene);
+    DECLARE_PLUGIN_DETOUR(NoPenalty, void, ZEntitySceneContext_SetLoadingStage, ZEntitySceneContext* th,
+                          ESceneLoadingStage stage);
+    DECLARE_PLUGIN_DETOUR(NoPenalty, void, ZLevelManager_SetGameState, ZLevelManager* th,
+                          ZLevelManager::EGameState state);
+    DECLARE_PLUGIN_DETOUR(NoPenalty, void, ZAchievementManagerSimple_OnEventSent, ZAchievementManagerSimple* th,
+                          uint32_t eventIndex, const ZDynamicObject& event);
+    DECLARE_PLUGIN_DETOUR(NoPenalty, void, ZDynamicPageController_Expand, ZDynamicPageController* th,
+                          ZDynamicObject& data, void* a3, void* a4, void* a5);
+    DECLARE_PLUGIN_DETOUR(NoPenalty, void, ZDynamicPageController_HandleActionObject2, ZDynamicPageController* th,
+                          ZDynamicObject& actionObj, void* menuNode);
+    DECLARE_PLUGIN_DETOUR(NoPenalty, void*, IPackageManager_SPartitionInfo_SPartitionInfo,
+                          IPackageManager::SPartitionInfo* th, int32_t index, ZString partitionID,
+                          IPackageManager::EPartitionType type, int32_t patchLevel);
+    DECLARE_PLUGIN_DETOUR(NoPenalty, void, ZHttpResultDynamicObject_OnBufferReady, ZHttpResultDynamicObject* th);
+
+    // One [settings] key. kNpSettings (NoPenaltyUi.cpp) is the single list: Init reads them in `read` order and
+    // the overlay's Settings and Logs sections show them. A live setting applies at once, the others at the next
+    // game start. Log switches (`topic` set) only gate what is written to the log file.
+    struct NpSetting {
+        std::string_view key;
+        const char* group; // The Settings section's heading above it; log ones have none.
+        const char* label;
+        const char* help;
+        bool def;
+        bool live;
+        size_t read;                                    // Init's order (the log's settings lines)
+        std::atomic<bool> NoPenalty::* value = nullptr; // what it sets (none for log ones)
+        std::optional<np::LogTopic> topic {};           // a log switch's topic
+    };
+    static const std::array<NpSetting, 12> kNpSettings;
+
+    bool LoadBool(std::string_view p_Key, bool p_Default);
+
+    // The menu package (MenuPackageGlue.cpp).
+    void InstallPauseRestart();
+    void InstallPauseRestartUnguarded();
+    void LogRestartJsonResource(std::string_view p_Where);
+    void LogDashboardJsonResource();
+    void ScanHttpResponse(ZHttpResultDynamicObject* p_Result);
+    // Pause-menu Restart (PauseRestartGlue.cpp).
+    void SetPauseRestartStatus(std::string p_Status);
+    // Main menu Freelancer straight to the safehouse (QuickStartGlue.cpp).
+    std::optional<np::MenuFile> PrepareQuickStart(const std::filesystem::path& p_Runtime,
+                                                  const std::vector<np::PatchScan>& p_Scans,
+                                                  const std::vector<std::filesystem::path>& p_Paths,
+                                                  const std::error_code& p_ListError);
+    void SetQuickStartStatus(std::string p_Status);
+    void NoteQuickStartResponse(uint64_t p_Response, std::string_view p_Text);
+    void TrackRestartEvent(std::string_view p_Name, std::string_view p_Json);
+    bool OnPin(bool p_Output, const ZEntityRef& p_Entity, uint32_t p_PinId, const ZObjectRef& p_Data);
+    void LogBlock(uint64_t p_EntityId, size_t p_Watched, uint32_t p_PinId, np::BlockPair p_Pair,
+                  const np::ExitGuard::Decision& p_Decision);
+    void RecordWatchedPin(bool p_Output, uint64_t p_EntityId, size_t p_Watched, uint32_t p_PinId,
+                          const ZObjectRef& p_Data, std::string_view p_Note);
+    void LogExitPin(bool p_Output, const ZEntityRef& p_Entity, uint32_t p_PinId, size_t p_ExitIndex);
+    bool OnToggleSignal(np::ToggleSignal p_Signal, uint32_t p_PinId);
+    bool OnAbortSignal(np::ToggleSignal p_Signal);
+    void CheckToggleGuardTimers();
+    void ResetToggleGuard(std::string_view p_Why);
+    void TrackPrestigePin(bool p_Output, uint64_t p_EntityId, uint32_t p_PinId, const ZObjectRef& p_Data);
+    void OnPrestigeSignal(bool p_Output, uint64_t p_EntityId, uint32_t p_PinId, std::optional<bool> p_Bool);
+    void OnDeathPin(uint64_t p_EntityId, uint32_t p_PinId, np::DeathPin p_Pin);
+    void OnDeathEvent(uint32_t p_EventIndex, std::string_view p_Name);
+    void CheckDeathCpdSet(uint32_t p_EventIndex, std::string_view p_CpdSet);
+    void KeepDeathCpd();
+    void RestoreDeathCpd(std::string_view p_Moment);
+    void RestoreMissionCpd(std::string_view p_Moment);
+    void DeathCpdAtPlaying();
+    void OnRestartProtectionDropped();
+    void OnStaleFailPin(np::StaleFailPin p_Decision);
+    void OnArrivalPin(uint64_t p_EntityId, np::ArrivalBlock p_Block, bool p_Blocked, const ZEntityRef& p_Target,
+                      std::string_view p_Missing);
+    void RunRequestedWoundedClear();
+    void CheckRestartedCpdSet(uint32_t p_EventIndex, std::string_view p_CpdSet);
+    void ReadHardcoreAtPlaying();
+    std::string PinLabel(uint32_t p_PinId);
+    std::atomic<uint32_t>& PinCount(size_t p_Watched, uint32_t p_PinId, bool* p_Overflow);
+    void LogLoadedBricks(const ZEntitySceneContext* p_Context);
+    void LogSeenSummary();
+    void LogSceneCaptures();
+    void LogDisarm(np::DisarmReason p_Reason);
+    bool ArmExitGuard();
+    // Arming's reset of what is tracked of the last armed exit, with the
+    // mission-flag reading at arming requested. Atomics only: any thread.
+    void ResetExitTracking();
+    // The exit guard is blocking, or armed within its window (armed past it
+    // counts as idle: nothing would be blocked).
+    bool ExitActive();
+    void AutoArmOnPauseExit(uint64_t p_EntityId, uint32_t p_PinId);
+    void OnScenePlaying();
+    void ReadRequestedMissionFlags(std::string_view p_Where);
+    void SendQueuedIncrements(std::string_view p_Where);
+    void LogDroppedIncrements(uint32_t p_Count, std::string_view p_Why);
+    void RunRequestedUnalert();
+    void OnToolsPin(bool p_Output, uint32_t p_PinId, const ZObjectRef& p_Data);
+    void CheckExitTools(uint32_t p_EventIndex, std::string_view p_CpdSet);
+    void CheckRestoredTools(uint32_t p_EventIndex, std::string_view p_CpdSet);
+    void RestoreTools();
+    bool UnalertTerritory(int p_Territory, std::string* p_Failure);
+    void LogDroppedUnalert(int p_Pending, std::string_view p_Why);
+    void LogUnalertSummary();
+    void WritePendingExit();
+    void RestorePendingExit();
+    void DeletePendingExit(std::string_view p_Why);
+    void CheckCpdSetSavesPendingExit(uint32_t p_EventIndex, std::optional<std::string_view> p_TotalFailed,
+                                     bool p_FailedClearSaved);
+    void OnFailedCheckNotHigher();
+    // Keeping the exited mission playable (always on).
+    void ClearFailedMark(int p_Territory);
+    void DropKeepPlayable(std::string_view p_Why);
+    bool CheckKeptPlayableSaved(uint32_t p_EventIndex, std::string_view p_CpdSet);
+    // The campaign progress probe (log only).
+    void RecordProgressProbePin(size_t p_Probe, bool p_Output, uint32_t p_PinId);
+    void LogProgressProbe(uint32_t p_EventIndex, std::string_view p_CpdSet);
+    void TrackMissionEndEvent(uint32_t p_EventIndex, std::string_view p_Name, std::string_view p_Json);
+    void CheckEndScreen();
+    void UpdateFailedRecord(uint32_t p_EventIndex, std::string_view p_CpdSet);
+
+    void OnFrameUpdate(const SGameUpdateEvent& p_UpdateEvent);
+    void SendRestartLevel();
+    ZEntityRef GetLevelControlEntity(std::string* p_Reason);
+    void FailRestart(const std::string& p_Reason);
+    void CheckRestartWatchdog();
+    void CheckExitGuardTimers();
+    // The showdown reminder, while showdown_reminder is on (render thread).
+    void DrawShowdownNotice();
+    static int64_t SteadyNowMs();
+    void DrawDetailsSection(const OverlaySnapshot& p_Snapshot);
+    // The window's Settings and Logs sections, drawn from kNpSettings; a change is saved at once (render thread).
+    void DrawSettingsSection();
+    void DrawLogsSection();
+    void DrawSettingRows(bool p_Logs);
+    // A folding section header, closed at first; a touch tap toggles it once (render thread).
+    bool Fold(const char* p_Label, bool& p_Open);
+
+    // The overlay snapshot's scene: whether it is a Freelancer mission that
+    // finished loading, and its resource. Locks m_SnapshotMutex.
+    struct LoadedScene {
+        bool inLoadedMission = false;
+        std::string scene;
+    };
+    LoadedScene LoadedMission();
+
+    template <class F>
+    void UpdateSnapshot(F&& p_Update) {
+        std::lock_guard s_Lock(m_SnapshotMutex);
+        p_Update(m_Snapshot);
+    }
+
+private:
+    // Per-feature state (NoPenaltyState.h).
+    npglue::DeathRestartState m_Death;
+    npglue::UnalertState m_Unalert;
+    npglue::ToolsState m_Tools;
+    npglue::ProbeCounters m_Probe;
+    npglue::KeepPlayableState m_KeepPlayable;
+    npglue::ExitTracking m_Exit;
+
+    // State shared by more than one feature.
+    bool m_FrameUpdateRegistered = false;
+
+    // The settings' values, stored in Init before the hooks that read them are added. The Settings section
+    // updates the live ones (render thread); the others take effect at the next game start.
+    std::atomic<bool> m_AutoArmExit = true;         // auto_arm_exit
+    std::atomic<bool> m_KeepToolsOnToggle = true;   // keep_tools_on_hardcore_toggle
+    std::atomic<bool> m_KeepOnAbort = true;         // keep_on_abort_campaign
+    std::atomic<bool> m_AutoRestartPrestige = true; // auto_restart_on_hardcore_prestige_fail
+    std::atomic<bool> m_AutoRestartDeath = true;    // auto_restart_on_death
+    std::atomic<bool> m_ShowdownReminder = false;   // showdown_reminder
+    std::atomic<bool> m_PauseRestart = false;       // pause_restart (start-up only)
+    std::atomic<bool> m_QuickStart = false;         // freelancer_straight_to_safehouse (start-up only)
+    // Render thread: the ini's value per setting key, read in Init and written by the Settings section.
+    std::map<std::string, bool, std::less<>> m_SettingValues;
+
+    // A Freelancer mission or its teardown: set at a mission's scene load,
+    // cleared at the next scene load; read by the pin hooks (mission-side
+    // blocks also cover the teardown).
+    std::atomic<bool> m_MissionOrTeardown = false;
+    // The current scene's kind, set at scene load and cleared at scene clear;
+    // read by the pin hooks.
+    std::atomic<bool> m_IsSafehouse = false; // the Freelancer safehouse
+    std::atomic<bool> m_IsFrontend = false;  // a front-end scene such as the main menu
+
+    // Armed by the pause menu's Exit (pin hooks) or by a death restart, read by the pin hooks, advanced by the
+    // scene hooks and timers.
+    np::ExitGuard m_ExitGuard;
+    np::HardcoreToggleGuard m_ToggleGuard;
+
+    // The entity RestartLevel is sent to, created on first use (GetLevelControlEntity). Game thread; reset on
+    // scene load and clear.
+    ZEntityRef m_LevelControlEntity;
+    // Set by the prestige and death restarts, run on the next frame update.
+    std::atomic<bool> m_RestartRequested = false;
+    // Set with m_RestartRequested; while set, further requests are ignored. Cleared on scene load and clear,
+    // when the restart could not be sent, and by the restart watchdog.
+    std::atomic<bool> m_RestartPending = false;
+    // steady_clock ms when RestartLevel was sent, 0 when none is outstanding. Cleared by the scene hooks on
+    // scene load and clear, and by CheckRestartWatchdog on timeout.
+    std::atomic<int64_t> m_RestartSentAtMs = 0;
+    std::atomic<bool> m_LoggedRestartSignalFault = false;
+    // The hardcore state as last seen, empty when unknown; kept across scenes. Tracked from the hardcore
+    // entities' pins and read at a mission's eLoading_ScenePlaying (pin hooks, game thread).
+    std::atomic<std::optional<bool>> m_Hardcore {};
+    static_assert(std::atomic<std::optional<bool>>::is_always_lock_free);
+    // A restart was requested for a prestige failure in this scene; reset on scene load and clear.
+    std::atomic<bool> m_PrestigeRestartDone = false;
+    std::atomic<bool> m_LoggedPrestigeDataFault = false; // TrackPrestigePin
+
+    // The menu package. Whether the first scene load's dashboard.json check ran (game thread), and the patch
+    // level chunk0 is raised to (0: none), set in Init before the partition detour can run.
+    bool m_QuickStartChecked = false;
+    std::atomic<int> m_PatchLevelTarget = 0;
+    // Set in Init, read by the partition detour: the other chunk0 patch packages' numbers, and whether
+    // MaxPatchLevel is enabled in mods.ini.
+    std::vector<int> m_OtherChunk0Patches;
+    bool m_MaxPatchLevelEnabled = false;
+    // Partition constructions seen (any thread), whether chunk0's was one, and whether the first scene load's
+    // checks ran (game thread).
+    std::atomic<uint32_t> m_PartitionCalls = 0;
+    std::atomic<bool> m_Chunk0PartitionSeen = false;
+    bool m_FirstSceneChecked = false;
+    // Server responses scanned (HTTP thread) and lines logged.
+    std::atomic<uint64_t> m_HttpResponses = 0;
+    std::atomic<uint64_t> m_HttpLines = 0;
+    std::atomic<bool> m_LoggedHttpFault = false;
+    std::atomic<bool> m_LoggedResourceFault = false;
+    // A restart's events up to the next ContractStart, for the log (event hook, TrackRestartEvent).
+    struct RestartWatch {
+        bool active = false;
+        bool ours = false; // NoPenalty's restart (death or prestige), else the game's own restart
+        uint32_t events = 0;
+        std::string flagged;
+    };
+    std::mutex m_RestartWatchMutex;
+    RestartWatch m_RestartWatch;
+
+    std::mutex m_SnapshotMutex;
+    OverlaySnapshot m_Snapshot;
+
+    // Posted at a showdown's eLoading_ScenePlaying (game thread), drawn by DrawShowdownNotice (render thread).
+    static constexpr double kShowdownNoticeSeconds = 6.0;
+    np::ScreenNotice m_ShowdownNotice {kShowdownNoticeSeconds};
+
+    // Render thread only.
+    bool m_ShowWindow = false;
+    np::TouchScroll m_Window; // the overlay window (drag to scroll)
+    np::Debounce m_MenuButtonDebounce {np::kTapDebounceSeconds};
+    np::Debounce m_SettingsDebounce {np::kTapDebounceSeconds};
+    np::Debounce m_FoldDebounce {np::kTapDebounceSeconds};
+    bool m_LogsOpen = false;
+    bool m_DetailsOpen = false;
+};
+
+DECLARE_ZHM_PLUGIN(NoPenalty)
