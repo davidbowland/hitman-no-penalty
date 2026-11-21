@@ -1,5 +1,4 @@
 NoPenalty @VERSION@ - how to install
-====================================
 
 NoPenalty is a mod for HITMAN World of Assassination's Freelancer mode. It needs
 ZHMModSDK, the mod loader, installed first.
@@ -24,5 +23,8 @@ ZHMModSDK, the mod loader, installed first.
 Note: in showdown missions, dying or exiting early results in a campaign loss,
 as it would without NoPenalty. Restart from the pause menu still works.
 
-To update, repeat steps 2 to 4. To uninstall, turn NoPenalty off in the SDK's mod
-list, or delete Retail\mods\NoPenalty.dll.
+To update, repeat steps 2 to 4.
+
+To uninstall: if you used Show Restart, turn it off and restart the game once, so
+NoPenalty removes the game package it adds. Then turn NoPenalty off in the SDK's
+mod list, or delete Retail\mods\NoPenalty.dll.
