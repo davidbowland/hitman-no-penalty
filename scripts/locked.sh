@@ -5,7 +5,7 @@
 # The lock is a symlink whose target is the owner's PID, so taking it and recording the
 # owner are one atomic step; a lock whose owner has exited is broken.
 set -euo pipefail
-lock="${TMPDIR:-/tmp}/hitman-no-penalty-docker.lock"
+lock="${TMPDIR:-/tmp}/hitman-mod-docker.lock"
 waiting=0
 while :; do
     # Older versions of this script used a directory here.
