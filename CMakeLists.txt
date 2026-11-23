@@ -4,7 +4,7 @@ cmake_minimum_required(VERSION 3.24)
 # cmake/clang-cl.cmake inside the hitman-no-penalty-build image (see
 # scripts/build.sh). Host unit tests live in tests/ as a separate project.
 # The version is set here only; the DLL gets it as NP_VERSION.
-project(NoPenalty VERSION 1.1.0 LANGUAGES C CXX)
+project(NoPenalty VERSION 1.2.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
