@@ -10,6 +10,8 @@
 
 #include <algorithm>
 #include <array>
+#include <cfloat>
+#include <cmath>
 #include <string_view>
 
 using np::Log;
@@ -17,8 +19,13 @@ using namespace npglue;
 
 namespace {
 
-// The showdown reminder's text (NoPenalty::DrawShowdownNotice).
-constexpr const char* kShowdownNoticeText = "Reminder: Dying or exiting early results in a campaign loss.";
+// The showdown reminder (NoPenalty::DrawShowdownNotice): yellow text with a black outline, no background, larger
+// than the UI font. The icon is in the same font, so it is outlined and aligned with the text.
+constexpr const char* kShowdownNoticeText =
+    ICON_MD_WARNING " Reminder: Dying or exiting early results in a campaign loss.";
+constexpr float kShowdownNoticeScale = 1.4f;
+constexpr ImU32 kShowdownNoticeColor = IM_COL32(255, 214, 0, 255);
+constexpr ImU32 kShowdownNoticeOutline = IM_COL32(0, 0, 0, 255);
 
 // A setting row with no start-up status line.
 const std::string kNoStatus;
@@ -144,20 +151,26 @@ void NoPenalty::DrawShowdownNotice() {
     if (!m_ShowdownNotice.Visible(ImGui::GetTime()))
         return;
 
+    // Drawn straight onto the screen (no window), centred near the top. The outline is the text drawn in black at
+    // every offset within its radius, under the yellow; whole-pixel positions keep the glyphs sharp.
+    ImFont* s_Font = ImGui::GetFont();
+    const float s_Size = ImGui::GetFontSize() * kShowdownNoticeScale;
+    const float s_Outline = std::max(1.0f, std::round(s_Size / 12.0f));
+    const ImVec2 s_TextSize = s_Font->CalcTextSizeA(s_Size, FLT_MAX, 0.0f, kShowdownNoticeText);
     const ImGuiViewport* s_Viewport = ImGui::GetMainViewport();
-    ImGui::SetNextWindowPos(
-        ImVec2(s_Viewport->Pos.x + s_Viewport->Size.x * 0.5f, s_Viewport->Pos.y + s_Viewport->Size.y * 0.12f),
-        ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowBgAlpha(0.6f);
-    constexpr ImGuiWindowFlags s_Flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs |
-                                         ImGuiWindowFlags_NoNav | ImGuiWindowFlags_AlwaysAutoResize |
-                                         ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoSavedSettings |
-                                         ImGuiWindowFlags_NoMove;
+    const ImVec2 s_Pos(std::round(s_Viewport->Pos.x + (s_Viewport->Size.x - s_TextSize.x) * 0.5f),
+                       std::round(s_Viewport->Pos.y + s_Viewport->Size.y * 0.12f - s_TextSize.y * 0.5f));
+    ImDrawList* s_DrawList = ImGui::GetForegroundDrawList();
+    const int s_Radius = static_cast<int>(s_Outline);
 
-    if (ImGui::Begin("##np_showdown_notice", nullptr, s_Flags))
-        ImGui::TextUnformatted(kShowdownNoticeText);
+    for (int s_Dy = -s_Radius; s_Dy <= s_Radius; ++s_Dy)
+        for (int s_Dx = -s_Radius; s_Dx <= s_Radius; ++s_Dx)
+            if ((s_Dx != 0 || s_Dy != 0) && s_Dx * s_Dx + s_Dy * s_Dy <= s_Radius * s_Radius + 1)
+                s_DrawList->AddText(s_Font, s_Size,
+                                    ImVec2(s_Pos.x + static_cast<float>(s_Dx), s_Pos.y + static_cast<float>(s_Dy)),
+                                    kShowdownNoticeOutline, kShowdownNoticeText);
 
-    ImGui::End();
+    s_DrawList->AddText(s_Font, s_Size, s_Pos, kShowdownNoticeColor, kShowdownNoticeText);
 }
 
 bool NoPenalty::Fold(const char* p_Label, bool& p_Open) {
