@@ -1,5 +1,7 @@
 # NoPenalty
 
+![NoPenalty](banner/NoPenalty-banner.jpg)
+
 A [ZHMModSDK](https://github.com/OrfeasZ/ZHMModSDK) mod for HITMAN World of Assassination's Freelancer mode.
 
 ## Installation
@@ -14,20 +16,20 @@ Works on Windows, and on Linux and the Steam Deck through Proton.
 
 ## Features
 
-Every feature can be turned on or off in the in-game menu.
-
-In showdowns, dying or exiting early results in a campaign loss, as it would without the mod. Restart from the pause menu still works.
+Options this mod provides:
 
 - go straight to the safehouse from the main menu
 - add Restart to the pause menu
 - exiting a mission from the pause menu won't cost your merces or gear
-- keep your tools when you switch to and from hardcore mode
-- restart automatically when the prestige objective fails in hardcore mode
-- restart automatically when 47 dies
 - keep your tools and merces when aborting a campaign
+- keep your tools when you switch to and from hardcore mode
+- restart automatically when 47 dies
+- restart automatically when the prestige objective fails in hardcore mode
 - show a reminder when a showdown starts that dying or exiting early results in a campaign loss
 
-Changes to the first two take effect after you restart the game.
+Every option can be turned on or off in the in-game menu. Changes to the first two take effect after you restart the game.
+
+**Showdowns** In showdowns, dying or exiting early results in a campaign loss, as it would without the mod. Restart from the pause menu still works.
 
 **Alerted missions.** The game ends your campaign when a location is both alerted and failed. After a penalty-free exit from an alerted mission, NoPenalty takes the location off alert on your next safehouse visit. If that doesn't work, the location stays alerted and failed, and your campaign can end.
 
