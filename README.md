@@ -79,3 +79,5 @@ GitHub Actions (`.github/workflows/pipeline.yaml`) runs the tests (plain, and un
 NoPenalty is free software under the GNU General Public License, version 3 (see [LICENSE](LICENSE)).
 
 NoPenalty is fan-made and not affiliated with or endorsed by IO Interactive A/S; HITMAN is IO Interactive's trademark. You install and use it of your own free will and at your own risk, with no warranty of any kind.
+
+NoPenalty includes code from other projects: `cmake/clang-cl.cmake` comes from [ZHMModSDK](https://github.com/OrfeasZ/ZHMModSDK) (GPL-3.0), and `tests/doctest.h` is [doctest](https://github.com/doctest/doctest) (MIT; see [tests/doctest.LICENSE.txt](tests/doctest.LICENSE.txt)).
