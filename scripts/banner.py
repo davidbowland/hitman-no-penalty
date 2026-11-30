@@ -25,7 +25,7 @@ except ImportError:
 WIDTH, HEIGHT = 1920, 1080
 GAP = 6
 BOX_W, BOX_H = 700, 250
-RED = (226, 6, 19)
+RED = (250, 0, 12)  # the title bar of the mod windows in the screenshots
 FONTS = [
     ("/System/Library/Fonts/Avenir Next Condensed.ttc", 8, 2),  # Heavy, Demi Bold
     ("/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed-Bold.ttf", 0, 0),
