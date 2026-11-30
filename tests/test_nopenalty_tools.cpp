@@ -93,3 +93,45 @@ TEST_CASE("tools: the departure snapshot restarts with each mission load") {
     CHECK(snapshot.Complete());
     CHECK(snapshot.Listed().empty());
 }
+
+TEST_CASE("tools: the pending-tools file round-trips, repeats and order kept") {
+    const np::PendingTools tools {.writtenUnix = 1'793'000'000,
+                                  .tools = {std::string(kA), std::string(kB), std::string(kA)}};
+    const std::string text = np::FormatPendingTools(tools);
+    CHECK(text.find("version=1\n") != std::string::npos);
+    CHECK(text.find("written=1793000000\n") != std::string::npos);
+
+    const auto back = np::ParsePendingTools(text);
+    REQUIRE(back.has_value());
+    CHECK(back->writtenUnix == tools.writtenUnix);
+    CHECK(back->tools == tools.tools);
+}
+
+TEST_CASE("tools: the pending-tools file reads CRLF, spaces and empty ids") {
+    const auto back = np::ParsePendingTools("# c\r\nversion=1\r\nwritten=5\r\ntools= " + std::string(kA) + " ,," +
+                                            std::string(kC) + "\r\n");
+    REQUIRE(back.has_value());
+    CHECK(back->writtenUnix == 5);
+    CHECK(back->tools == Ids {std::string(kA), std::string(kC)});
+
+    // An empty list is a valid file with no tools.
+    const auto empty = np::ParsePendingTools("version=1\nwritten=5\ntools=\n");
+    REQUIRE(empty.has_value());
+    CHECK(empty->tools.empty());
+}
+
+TEST_CASE("tools: a pending-tools file without version, time or list is unreadable") {
+    const std::string list = "tools=" + std::string(kA) + "\n";
+    CHECK_FALSE(np::ParsePendingTools("written=5\n" + list).has_value());
+    CHECK_FALSE(np::ParsePendingTools("version=2\nwritten=5\n" + list).has_value());
+    CHECK_FALSE(np::ParsePendingTools("version=1\nwritten=soon\n" + list).has_value());
+    CHECK_FALSE(np::ParsePendingTools("version=1\nwritten=5\n").has_value());
+    CHECK_FALSE(np::ParsePendingTools("").has_value());
+}
+
+TEST_CASE("tools: ids with line breaks or commas cannot split the pending-tools file") {
+    const np::PendingTools tools {.writtenUnix = 1, .tools = {"a,b\nversion=2", std::string(kB)}};
+    const auto back = np::ParsePendingTools(np::FormatPendingTools(tools));
+    REQUIRE(back.has_value());
+    CHECK(back->tools == Ids {"abversion=2", std::string(kB)});
+}

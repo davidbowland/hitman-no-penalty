@@ -1238,17 +1238,6 @@ TEST_CASE("pending exit: parsing rejects bad files") {
     CHECK_FALSE(np::ParsePendingExit("version=1\nwritten=1\n").has_value()); // no scene
 }
 
-TEST_CASE("pending exit: a file older than a week is stale") {
-    constexpr int64_t kNow = 1'793'000'000;
-    CHECK_FALSE(np::PendingExitStale(kNow, kNow));
-    CHECK_FALSE(np::PendingExitStale(kNow - np::kPendingExitMaxAgeSeconds, kNow));
-    CHECK(np::PendingExitStale(kNow - np::kPendingExitMaxAgeSeconds - 1, kNow));
-    CHECK(np::PendingExitStale(0, kNow));
-    // Written "in the future" (the clock was changed): kept.
-    CHECK_FALSE(np::PendingExitStale(kNow + 3'600, kNow));
-    CHECK(np::kPendingExitMaxAgeSeconds == 7 * 24 * 3'600);
-}
-
 TEST_CASE("pending exit: a CpdSet saves it only when everything is done") {
     // File pending, CampaignTotalFailed, in (or leaving) the visit, nothing
     // queued, un-alert done or none.

@@ -29,6 +29,29 @@ std::vector<std::string> ToolsToRestore(const std::vector<std::string>& p_Depart
                                         const std::vector<std::string>& p_Saved,
                                         const std::vector<std::string>& p_Taken);
 
+// The pending-tools file keeps the tools still to be saved (queued for the
+// push back, or pushed back but not yet in a CpdSet) across a game restart.
+// The game saves the tool list only in a CpdSet sent when the player leaves
+// the safehouse, so quitting before then would otherwise lose them. It is
+// rewritten whenever that set changes and deleted once it is empty (a failed
+// write or delete is retried); the next mod load queues its tools again for
+// the first safehouse visit, however old the file is.
+inline constexpr std::string_view kPendingToolsFileName = "nopenalty-pending-tools.txt";
+
+struct PendingTools {
+    int64_t writtenUnix = 0; // system clock, seconds since 1970-01-01 UTC
+    std::vector<std::string> tools;
+};
+
+// The file's text: a comment line, then version=1, written=<unix seconds> and
+// tools=<id>,<id>,... (in order, repeats kept).
+std::string FormatPendingTools(const PendingTools& p_Tools);
+
+// The file's text read back (any order; "#" comments, blank lines and CR
+// ignored; empty ids dropped); empty unless it has version=1, a numeric
+// written and a tools line.
+std::optional<PendingTools> ParsePendingTools(std::string_view p_Text);
+
 // The mission's tool list as its scene loaded it (the first "Transient items"
 // OnRepositoryId iteration after the load, up to OnDone), plus the ids a mod
 // removed afterwards through the SDK (e.g. FreelancerRandomizer handing a tool

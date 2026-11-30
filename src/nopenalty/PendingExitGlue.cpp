@@ -71,6 +71,8 @@ void NoPenalty::WritePendingExit() {
         s_Temp += ".tmp";
         std::error_code s_Error;
         std::lock_guard s_Lock(m_Exit.pendingExitMutex);
+        // This file replaces the one whose delete failed.
+        m_Exit.pendingExitDeleteRetry.store(false);
         bool s_Written = false;
         {
             std::ofstream s_Out(s_Temp, std::ios::binary | std::ios::trunc);
@@ -99,7 +101,7 @@ void NoPenalty::WritePendingExit() {
 }
 
 // At init, before the hooks: restores the safehouse protection from a
-// pending-exit file left by an earlier run. An unreadable or stale file is
+// pending-exit file left by an earlier run, however old. An unreadable file is
 // deleted and ignored.
 void NoPenalty::RestorePendingExit() {
     GuardedHook("pending exit: restoring", [&] {
@@ -125,16 +127,7 @@ void NoPenalty::RestorePendingExit() {
             return;
         }
 
-        const int64_t s_Now = UnixNowSeconds();
-        const int64_t s_AgeSeconds = s_Now - s_Exit->writtenUnix;
-
-        if (np::PendingExitStale(s_Exit->writtenUnix, s_Now)) {
-            std::filesystem::remove(s_Path, s_Error);
-            LogTo(np::LogTopic::Exit,
-                  "pending exit: {} (scene {}) is stale: written {} h ago, over the {}-day limit; deleted and ignored",
-                  s_Path.string(), s_Exit->scene, s_AgeSeconds / 3600, np::kPendingExitMaxAgeSeconds / 86'400);
-            return;
-        }
+        const int64_t s_AgeSeconds = UnixNowSeconds() - s_Exit->writtenUnix;
 
         m_ExitGuard.RestoreSafehouse(s_Exit->unalert, s_Exit->alertedAtStart, s_Exit->keepPlayable,
                                      s_Exit->deathRestart);
@@ -171,12 +164,55 @@ void NoPenalty::DeletePendingExit(std::string_view p_Why) {
         std::lock_guard s_Lock(m_Exit.pendingExitMutex);
 
         if (s_Path.empty() || (!std::filesystem::remove(s_Path, s_Error) && s_Error)) {
-            // Left behind, the file may protect a safehouse scene at the next game start.
-            LogError("pending exit: could not delete {} ({}): {}", s_Path.string(), s_Error.message(), p_Why);
+            // Left behind, the file would protect a safehouse scene at the next
+            // game start: retried (RetryPendingFiles).
+            m_Exit.pendingExitDeleteRetry.store(!s_Path.empty());
+            LogError("pending exit: could not delete {} ({}): {}; retrying", s_Path.string(), s_Error.message(), p_Why);
             return;
         }
 
         LogTo(np::LogTopic::Exit, "pending exit: deleted {}: {}", s_Path.string(), p_Why);
+    });
+}
+
+// Game thread, every frame: retries a failed delete of the pending-exit file
+// and a failed write or delete of the pending-tools file, each at most every
+// kPendingFileRetryMs. Logs only the retry that succeeds.
+void NoPenalty::RetryPendingFiles() {
+    const bool s_ExitRetry = m_Exit.pendingExitDeleteRetry.load();
+    const bool s_ToolsRetry = m_Tools.syncRetry.load();
+
+    if (!s_ExitRetry && !s_ToolsRetry)
+        return;
+
+    const int64_t s_Now = SteadyNowMs();
+
+    if (s_Now < m_PendingFileRetryDueMs)
+        return;
+
+    m_PendingFileRetryDueMs = s_Now + kPendingFileRetryMs;
+
+    if (s_ToolsRetry)
+        SyncPendingTools("retry", true);
+
+    if (!s_ExitRetry)
+        return;
+
+    GuardedHook("pending exit: retrying the delete", [&] {
+        std::lock_guard s_Lock(m_Exit.pendingExitMutex);
+
+        // Rewritten since (a new exit): that file is wanted.
+        if (!m_Exit.pendingExitDeleteRetry.load() || m_Exit.pendingExitFile.load())
+            return;
+
+        const std::filesystem::path s_Path = PendingExitPath();
+        std::error_code s_Error;
+
+        if (!std::filesystem::remove(s_Path, s_Error) && s_Error)
+            return;
+
+        m_Exit.pendingExitDeleteRetry.store(false);
+        LogTo(np::LogTopic::Exit, "pending exit: deleted {} on retry", s_Path.string());
     });
 }
 
@@ -205,6 +241,11 @@ void NoPenalty::CheckCpdSetSavesPendingExit(uint32_t p_EventIndex, std::optional
                                       s_InVisit ? "in the protected safehouse visit" : "as the safehouse was left"));
         return;
     }
+
+    // Any save in the protected visit: once the visit is left, the file is
+    // deleted even if the protection was incomplete (it lasts one visit).
+    if (m_Exit.pendingExitFile.load() && (s_InVisit || s_Leaving))
+        m_Exit.protectedVisitSaved.store(true);
 
     if (m_Exit.pendingExitFile.load() && p_TotalFailed && (s_InVisit || s_Leaving))
         LogTo(np::LogTopic::Exit,

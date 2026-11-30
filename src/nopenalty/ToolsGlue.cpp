@@ -13,7 +13,11 @@
 #include <Glacier/ZObject.h>
 #include <Glacier/ZTypeRegistry.h>
 
+#include <chrono>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <optional>
 #include <string_view>
 #include <utility>
@@ -90,6 +94,17 @@ std::string IdList(const std::vector<std::string>& p_Ids, size_t p_Max = 64) {
     return s_Text.empty() ? "none" : s_Text;
 }
 
+// The pending-tools file in the mods folder; empty when that folder is unknown.
+std::filesystem::path PendingToolsPath() {
+    const std::filesystem::path s_Directory = np::ModDirectory();
+    return s_Directory.empty() ? s_Directory : s_Directory / np::kPendingToolsFileName;
+}
+
+int64_t UnixNowSeconds() {
+    return std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch())
+        .count();
+}
+
 } // namespace
 
 // Pin hook, any thread; "Transient items" pins in a mission or its teardown
@@ -140,53 +155,64 @@ void NoPenalty::CheckExitTools(uint32_t p_EventIndex, std::string_view p_CpdSet)
         return;
 
     const std::optional<std::vector<std::string>> s_Saved = np::JsonStringArray(p_CpdSet, "TransientItems");
-    std::lock_guard s_Lock(m_Tools.mutex);
+    {
+        std::lock_guard s_Lock(m_Tools.mutex);
 
-    if (!s_Saved) {
+        if (!s_Saved) {
+            LogTo(np::LogTopic::Exit,
+                  "tools: armed exit's CpdSet #{} has no TransientItems: the Freelancer tools are unchanged",
+                  p_EventIndex);
+            return;
+        }
+
+        if (!m_Tools.list.Complete()) {
+            LogTo(np::LogTopic::Exit,
+                  "tools: armed exit's CpdSet #{} saved TransientItems with {} tools; no departure list "
+                  "seen, nothing to put back",
+                  p_EventIndex, s_Saved->size());
+            return;
+        }
+
+        std::vector<std::string> s_Missing = np::ToolsToRestore(m_Tools.list.Listed(), *s_Saved, m_Tools.list.Taken());
         LogTo(np::LogTopic::Exit,
-              "tools: armed exit's CpdSet #{} has no TransientItems: the Freelancer tools are unchanged", p_EventIndex);
-        return;
+              "tools: armed exit's CpdSet #{} saved TransientItems with {} tools; departure list {}, taken by a mod "
+              "{}: {} missing{}",
+              p_EventIndex, s_Saved->size(), m_Tools.list.Listed().size(), m_Tools.list.Taken().size(),
+              s_Missing.size(),
+              s_Missing.empty() ? "" : " (pushed back in the next safehouse visit): " + IdList(s_Missing));
+
+        // Every teardown CpdSet carries the whole TransientItems list, so the
+        // latest one replaces the queue rather than appending to it.
+        m_Tools.toRestore = std::move(s_Missing);
+        m_Tools.restoreInAnyVisit = false;
     }
 
-    if (!m_Tools.list.Complete()) {
-        LogTo(np::LogTopic::Exit,
-              "tools: armed exit's CpdSet #{} saved TransientItems with {} tools; no departure list "
-              "seen, nothing to put back",
-              p_EventIndex, s_Saved->size());
-        return;
-    }
-
-    std::vector<std::string> s_Missing = np::ToolsToRestore(m_Tools.list.Listed(), *s_Saved, m_Tools.list.Taken());
-    LogTo(np::LogTopic::Exit,
-          "tools: armed exit's CpdSet #{} saved TransientItems with {} tools; departure list {}, taken by a mod {}: "
-          "{} missing{}",
-          p_EventIndex, s_Saved->size(), m_Tools.list.Listed().size(), m_Tools.list.Taken().size(), s_Missing.size(),
-          s_Missing.empty() ? "" : " (pushed back in the next safehouse visit): " + IdList(s_Missing));
-
-    // Every teardown CpdSet carries the whole TransientItems list, so the
-    // latest one replaces the queue rather than appending to it.
-    m_Tools.toRestore = std::move(s_Missing);
+    SyncPendingTools(fmt::format("armed exit's CpdSet #{}", p_EventIndex));
 }
 
 // A CpdSet after tools were pushed back: whether it saved them.
 void NoPenalty::CheckRestoredTools(uint32_t p_EventIndex, std::string_view p_CpdSet) {
-    std::lock_guard s_Lock(m_Tools.mutex);
+    {
+        std::lock_guard s_Lock(m_Tools.mutex);
 
-    if (m_Tools.restored.empty())
-        return;
+        if (m_Tools.restored.empty())
+            return;
 
-    const std::optional<std::vector<std::string>> s_Saved = np::JsonStringArray(p_CpdSet, "TransientItems");
+        const std::optional<std::vector<std::string>> s_Saved = np::JsonStringArray(p_CpdSet, "TransientItems");
 
-    if (!s_Saved)
-        return;
+        if (!s_Saved)
+            return;
 
-    // Pushed ids the CpdSet lacks (as a multiset).
-    const std::vector<std::string> s_Lacking = np::ToolsToRestore(m_Tools.restored, *s_Saved, {});
-    LogTo(np::LogTopic::Exit,
-          "tools: CpdSet #{} saved TransientItems with {} tools: {} of the {} pushed back are in it{}", p_EventIndex,
-          s_Saved->size(), m_Tools.restored.size() - s_Lacking.size(), m_Tools.restored.size(),
-          s_Lacking.empty() ? "" : "; missing: " + IdList(s_Lacking));
-    m_Tools.restored.clear();
+        // Pushed ids the CpdSet lacks (as a multiset).
+        const std::vector<std::string> s_Lacking = np::ToolsToRestore(m_Tools.restored, *s_Saved, {});
+        LogTo(np::LogTopic::Exit,
+              "tools: CpdSet #{} saved TransientItems with {} tools: {} of the {} pushed back are in it{}",
+              p_EventIndex, s_Saved->size(), m_Tools.restored.size() - s_Lacking.size(), m_Tools.restored.size(),
+              s_Lacking.empty() ? "" : "; missing: " + IdList(s_Lacking));
+        m_Tools.restored.clear();
+    }
+
+    SyncPendingTools(fmt::format("CpdSet #{} saved the tools pushed back", p_EventIndex));
 }
 
 // Game thread, every frame. In the protected safehouse visit, kUnalertDelayMs
@@ -200,7 +226,7 @@ void NoPenalty::RestoreTools() {
         if (m_Tools.toRestore.empty())
             return;
 
-        if (!m_IsSafehouse.load() || !m_ExitGuard.InSafehouseVisit()) {
+        if (!m_IsSafehouse.load() || (!m_ExitGuard.InSafehouseVisit() && !m_Tools.restoreInAnyVisit)) {
             m_Tools.restoreDueMs = 0;
             return;
         }
@@ -218,6 +244,7 @@ void NoPenalty::RestoreTools() {
         s_Ids = std::move(m_Tools.toRestore);
         m_Tools.toRestore.clear();
         m_Tools.restoreDueMs = 0;
+        m_Tools.restoreInAnyVisit = false;
     }
 
     std::string s_Reason;
@@ -227,6 +254,7 @@ void NoPenalty::RestoreTools() {
         LogTo(np::LogTopic::Exit,
               "tools: {} tools not put back: \"Transient items\" {:016x} not found in the safehouse ({}): {}",
               s_Ids.size(), np::kTransientItemsList, s_Reason, IdList(s_Ids));
+        SyncPendingTools("tools not put back");
         return;
     }
 
@@ -255,6 +283,129 @@ void NoPenalty::RestoreTools() {
 
     LogTo(np::LogTopic::Exit, "tools: pushed {} of {} Freelancer tools back onto \"Transient items\" {:016x}: {}",
           s_Pushed.size(), s_Ids.size(), np::kTransientItemsList, IdList(s_Pushed));
-    std::lock_guard s_Lock(m_Tools.mutex);
-    m_Tools.restored.insert(m_Tools.restored.end(), s_Pushed.begin(), s_Pushed.end());
+    {
+        std::lock_guard s_Lock(m_Tools.mutex);
+        m_Tools.restored.insert(m_Tools.restored.end(), s_Pushed.begin(), s_Pushed.end());
+    }
+
+    SyncPendingTools("tools pushed back");
+}
+
+// Rewrites the pending-tools file to hold the tools still to be saved (queued
+// or pushed back), through a temporary file renamed over the old one, or
+// deletes it when there are none. Any thread; never throws. A failure is
+// retried (RetryPendingFiles; p_Retry: such a retry, which logs only success).
+void NoPenalty::SyncPendingTools(std::string_view p_Why, bool p_Retry) {
+    GuardedHook("pending tools: syncing", [&] {
+        std::lock_guard s_FileLock(m_Tools.fileMutex);
+        std::vector<std::string> s_Ids;
+        {
+            std::lock_guard s_Lock(m_Tools.mutex);
+            s_Ids = m_Tools.toRestore;
+            s_Ids.insert(s_Ids.end(), m_Tools.restored.begin(), m_Tools.restored.end());
+        }
+
+        if (s_Ids == m_Tools.fileIds) {
+            m_Tools.syncRetry.store(false);
+            return;
+        }
+
+        const std::filesystem::path s_Path = PendingToolsPath();
+
+        if (s_Path.empty()) {
+            LogError("pending tools: not saved: the mods folder is unknown");
+            return;
+        }
+
+        std::error_code s_Error;
+
+        if (s_Ids.empty()) {
+            if (!std::filesystem::remove(s_Path, s_Error) && s_Error) {
+                // Left behind, the file would push the tools back again at the next game start.
+                m_Tools.syncRetry.store(true);
+
+                if (!p_Retry)
+                    LogError("pending tools: could not delete {} ({}): {}; retrying", s_Path.string(),
+                             s_Error.message(), p_Why);
+                return;
+            }
+
+            m_Tools.fileIds.clear();
+            m_Tools.syncRetry.store(false);
+            LogTo(np::LogTopic::Exit, "pending tools: deleted {}: {}", s_Path.string(), p_Why);
+            return;
+        }
+
+        const std::string s_Text = np::FormatPendingTools({.writtenUnix = UnixNowSeconds(), .tools = s_Ids});
+        std::filesystem::path s_Temp = s_Path;
+        s_Temp += ".tmp";
+        bool s_Written = false;
+        {
+            std::ofstream s_Out(s_Temp, std::ios::binary | std::ios::trunc);
+
+            if (s_Out) {
+                s_Out.write(s_Text.data(), static_cast<std::streamsize>(s_Text.size()));
+                s_Out.close();
+                s_Written = static_cast<bool>(s_Out);
+            }
+        }
+
+        if (s_Written)
+            std::filesystem::rename(s_Temp, s_Path, s_Error);
+
+        if (!s_Written || s_Error) {
+            std::filesystem::remove(s_Temp, s_Error);
+            m_Tools.syncRetry.store(true);
+
+            if (!p_Retry)
+                LogError("pending tools: could not write {}{}; retrying", s_Path.string(),
+                         s_Written ? " (rename failed)" : "");
+            return;
+        }
+
+        m_Tools.fileIds = std::move(s_Ids);
+        m_Tools.syncRetry.store(false);
+        LogTo(np::LogTopic::Exit, "pending tools: wrote {} with {} tools: {}: {}", s_Path.string(),
+              m_Tools.fileIds.size(), p_Why, IdList(m_Tools.fileIds));
+    });
+}
+
+// At init, before the hooks: queues the tools a pending-tools file left by an
+// earlier run holds, however old, for the first safehouse visit. An
+// unreadable or empty file is deleted and ignored.
+void NoPenalty::RestorePendingTools() {
+    GuardedHook("pending tools: restoring", [&] {
+        const std::filesystem::path s_Path = PendingToolsPath();
+        std::error_code s_Error;
+
+        if (s_Path.empty() || !std::filesystem::exists(s_Path, s_Error)) {
+            LogTo(np::LogTopic::Exit, "pending tools: no {}", np::kPendingToolsFileName);
+            return;
+        }
+
+        std::string s_Text;
+        {
+            std::ifstream s_In(s_Path, std::ios::binary);
+            s_Text.assign(std::istreambuf_iterator<char>(s_In), std::istreambuf_iterator<char>());
+        }
+
+        const std::optional<np::PendingTools> s_Tools = np::ParsePendingTools(s_Text);
+
+        if (!s_Tools || s_Tools->tools.empty()) {
+            std::filesystem::remove(s_Path, s_Error);
+            LogError("pending tools: {} is unreadable or empty ({} bytes); deleted", s_Path.string(), s_Text.size());
+            return;
+        }
+
+        const int64_t s_Now = UnixNowSeconds();
+
+        std::lock_guard s_FileLock(m_Tools.fileMutex);
+        std::lock_guard s_Lock(m_Tools.mutex);
+        m_Tools.toRestore = s_Tools->tools;
+        m_Tools.restoreInAnyVisit = true;
+        m_Tools.fileIds = s_Tools->tools;
+        LogTo(np::LogTopic::Exit,
+              "pending tools: {} found (written {} min ago): {} tools to push back in the first safehouse visit: {}",
+              s_Path.string(), (s_Now - s_Tools->writtenUnix) / 60, s_Tools->tools.size(), IdList(s_Tools->tools));
+    });
 }

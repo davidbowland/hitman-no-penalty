@@ -172,10 +172,6 @@ std::optional<PendingExit> ParsePendingExit(std::string_view p_Text) {
     return s_Exit;
 }
 
-bool PendingExitStale(int64_t p_WrittenUnix, int64_t p_NowUnix) {
-    return p_NowUnix - p_WrittenUnix > kPendingExitMaxAgeSeconds;
-}
-
 bool CpdSetSavesPendingExit(const CpdSetSaveInputs& p_Inputs) {
     return p_Inputs.filePending && p_Inputs.hasCampaignTotalFailed && p_Inputs.inOrLeavingProtectedVisit &&
            p_Inputs.queuedIncrements == 0 && !p_Inputs.unalertPending;

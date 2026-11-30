@@ -236,6 +236,7 @@ void NoPenalty::Init() {
         // Before the scene hooks are added: until they track a scene, the pin
         // hooks above have no safehouse visit to protect.
         RestorePendingExit();
+        RestorePendingTools();
 
         NP_INSTALL_DETOUR(ZEntitySceneContext_LoadScene);
         NP_INSTALL_DETOUR(ZEntitySceneContext_ClearScene);
@@ -313,7 +314,13 @@ DEFINE_PLUGIN_DETOUR(NoPenalty, bool, ZEntitySceneContext_LoadScene, ZEntityScen
         // until the restarted mission plays, as through a restart with no load.
         const np::DisarmReason s_Disarm =
             s_RestartReload ? m_ExitGuard.OnRestartSceneLoad() : m_ExitGuard.OnSceneLoad();
-        m_Exit.leavingProtectedVisit.store(false);
+        const bool s_LeftProtectedVisit = m_Exit.leavingProtectedVisit.exchange(false);
+        const bool s_ProtectedVisitSaved = m_Exit.protectedVisitSaved.exchange(false);
+
+        // The protection lasts one safehouse visit: once a visit with a save
+        // in it is left, its file must not protect another visit.
+        if (s_LeftProtectedVisit && s_ProtectedVisitSaved)
+            DeletePendingExit("the protected safehouse visit was left after a save in it");
 
         if (!s_RestartReload)
             m_Death.restartUnderWay = false;
@@ -777,6 +784,7 @@ void NoPenalty::OnFrameUpdate(const SGameUpdateEvent& /*p_UpdateEvent*/) {
         RunRequestedUnalert();
         RunRequestedWoundedClear();
         RestoreTools();
+        RetryPendingFiles();
         CheckRestartWatchdog();
         CheckExitGuardTimers();
     });

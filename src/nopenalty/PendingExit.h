@@ -33,14 +33,13 @@ FailedRecord NextFailedRecord(FailedRecord p_Current, std::span<const JsonKeyVal
 // The game saves the failed count only in a CpdSet sent when the player leaves
 // the safehouse, so quitting before then would otherwise lose the protection.
 // The first block writes the file in the mods folder; the next mod load
-// restores the protection from it (ExitGuard::RestoreSafehouse). It is deleted
-// once the protected visit is saved (CpdSetSavesPendingExit), has nothing to
-// save (FailedCheckEndsPendingExit), or a death restart's protection is dropped
-// (DeathRestartGlue.cpp).
+// restores the protection from it (ExitGuard::RestoreSafehouse). It has no age
+// limit; it is deleted once the protected visit is saved
+// (CpdSetSavesPendingExit), has nothing to save (FailedCheckEndsPendingExit),
+// is left after any save in it (the protection lasts one visit), or a death
+// restart's protection is dropped (DeathRestartGlue.cpp). A failed delete is
+// retried (NoPenalty::RetryPendingFiles).
 inline constexpr std::string_view kPendingExitFileName = "nopenalty-pending-exit.txt";
-
-// A pending-exit file older than this is deleted and ignored.
-inline constexpr int64_t kPendingExitMaxAgeSeconds = 7 * 24 * 60 * 60;
 
 struct PendingExit {
     int64_t writtenUnix = 0;  // system clock, seconds since 1970-01-01 UTC
@@ -63,10 +62,6 @@ std::string FormatPendingExit(const PendingExit& p_Exit);
 // is AlertedAtStart::Unknown; keep_playable and death_restart are true only
 // for "yes".
 std::optional<PendingExit> ParsePendingExit(std::string_view p_Text);
-
-// Older than kPendingExitMaxAgeSeconds at p_NowUnix. A time in the future
-// (clock changed) is not stale.
-bool PendingExitStale(int64_t p_WrittenUnix, int64_t p_NowUnix);
 
 // Whether a CpdSet saved the pending exit's protection, so its file can be
 // deleted: the file is pending, the CpdSet carries CampaignTotalFailed, it

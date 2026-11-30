@@ -179,6 +179,8 @@ private:
     void CheckExitTools(uint32_t p_EventIndex, std::string_view p_CpdSet);
     void CheckRestoredTools(uint32_t p_EventIndex, std::string_view p_CpdSet);
     void RestoreTools();
+    void SyncPendingTools(std::string_view p_Why, bool p_Retry = false);
+    void RestorePendingTools();
     bool UnalertTerritory(int p_Territory, std::string* p_Failure);
     void LogDroppedUnalert(int p_Pending, std::string_view p_Why);
     void LogUnalertSummary();
@@ -188,6 +190,10 @@ private:
     void CheckCpdSetSavesPendingExit(uint32_t p_EventIndex, std::optional<std::string_view> p_TotalFailed,
                                      bool p_FailedClearSaved);
     void OnFailedCheckNotHigher();
+    void RetryPendingFiles();
+    // Game thread: RetryPendingFiles runs again no sooner than this.
+    static constexpr int64_t kPendingFileRetryMs = 5'000;
+    int64_t m_PendingFileRetryDueMs = 0;
     // Keeping the exited mission playable (always on).
     void ClearFailedMark(int p_Territory);
     void DropKeepPlayable(std::string_view p_Why);

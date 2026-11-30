@@ -83,6 +83,15 @@ struct ToolsState {
     np::ToolSnapshot list;
     std::vector<std::string> toRestore;
     std::vector<std::string> restored;
+    // Under mutex: toRestore came from the pending-tools file at mod load, so the push back runs in the first
+    // safehouse visit, protected or not (a protected visit's pending-exit file may already be gone).
+    bool restoreInAnyVisit = false;
+    // The pending-tools file (np::kPendingToolsFileName): fileIds are the ids it holds (empty: no file).
+    // fileMutex serializes its writes and deletes, and is taken before mutex.
+    std::mutex fileMutex;
+    std::vector<std::string> fileIds;
+    // Writing or deleting the file failed; NoPenalty::RetryPendingFiles retries SyncPendingTools.
+    std::atomic<bool> syncRetry = false;
     // Game thread: when the push back is due (0: not scheduled yet).
     int64_t restoreDueMs = 0;
     // The ZRepositoryID type (for the list's OnRepositoryId payloads).
@@ -184,6 +193,12 @@ struct ExitTracking {
     // Set at the protected safehouse visit's scene clear, cleared at the next scene load: a CpdSet sent in
     // between, as the safehouse is left, still saves the protection.
     std::atomic<bool> leavingProtectedVisit = false;
+    // A CpdSet was sent in the protected safehouse visit or while leaving it, with the file pending; the next
+    // scene load after leaving that visit deletes the file. Cleared at each scene load.
+    std::atomic<bool> protectedVisitSaved = false;
+    // Deleting the file failed; NoPenalty::RetryPendingFiles retries it until it succeeds or a new file is
+    // written.
+    std::atomic<bool> pendingExitDeleteRetry = false;
 
     // The protected safehouse arrival (np::ArrivalBlock): a blocked wounded line or infirmary (pin hooks) asks
     // the next frame update to write HeroWounded false; once written, the next CpdSet carrying HeroWounded is

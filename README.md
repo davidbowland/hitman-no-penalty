@@ -38,7 +38,7 @@ Every option can be turned on or off in the in-game menu. Changes to the first t
 - **Logs**: `Retail/mods/NoPenalty.log`, and `NoPenalty.prev.log` for the session before. The switches in the window's **Logs** section only change what goes in them. Logs can include your profile data, so check them before posting them.
 - **Reporting a bug**: attach both logs, and say what you did and roughly when.
 - **Uninstalling**: if you used **Show Restart**, turn it off and restart the game once, so NoPenalty removes the game package it adds. Then turn NoPenalty off in the SDK's mod list.
-- **`nopenalty-pending-exit.txt`**: NoPenalty's own file in `Retail/mods`. It deletes itself; leave it alone.
+- **`nopenalty-pending-exit.txt`** and **`nopenalty-pending-tools.txt`**: NoPenalty's own files in `Retail/mods`. They delete themselves; leave them alone.
 
 ## Building from source
 
