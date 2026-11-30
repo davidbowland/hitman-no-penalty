@@ -255,7 +255,7 @@ private:
     std::atomic<bool> m_KeepOnAbort = true;         // keep_on_abort_campaign
     std::atomic<bool> m_AutoRestartPrestige = true; // auto_restart_on_hardcore_prestige_fail
     std::atomic<bool> m_AutoRestartDeath = true;    // auto_restart_on_death
-    std::atomic<bool> m_ShowdownReminder = false;   // showdown_reminder
+    std::atomic<bool> m_ShowdownReminder = true;    // showdown_reminder
     std::atomic<bool> m_PauseRestart = false;       // pause_restart (start-up only)
     std::atomic<bool> m_QuickStart = false;         // freelancer_straight_to_safehouse (start-up only)
     // Render thread: the ini's value per setting key, read in Init and written by the Settings section.

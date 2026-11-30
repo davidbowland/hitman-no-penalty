@@ -76,7 +76,7 @@ const std::array<NoPenalty::NpSetting, 12> NoPenalty::kNpSettings {{
     {"showdown_reminder", "Mission", "Remind me at a showdown",
      "When a showdown mission starts, shows a reminder at the top of the screen for a few seconds: dying or "
      "exiting early results in a campaign loss.",
-     false, true, 7, &NoPenalty::m_ShowdownReminder},
+     true, true, 7, &NoPenalty::m_ShowdownReminder},
     {"keep_on_abort_campaign", "Campaign", "Keep tools and merces when aborting",
      "Aborting a Freelancer campaign at the safehouse no longer takes away your Freelancer tools or merces, so "
      "aborting is free. The campaign still ends, and you can start a new one.",
@@ -98,7 +98,7 @@ const std::array<NoPenalty::NpSetting, 12> NoPenalty::kNpSettings {{
      "Writes level loads and the game signals, events, saves and menu pages No Penalty watches to the log file, "
      "and how the main menu's Freelancer shortcut was set up, for troubleshooting. Most of the log's lines come "
      "from this.",
-     true, true, 11, nullptr, np::LogTopic::GameEvents},
+     false, true, 11, nullptr, np::LogTopic::GameEvents},
 }};
 
 void NoPenalty::OnDrawMenu() {
