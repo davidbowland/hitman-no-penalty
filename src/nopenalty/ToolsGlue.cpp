@@ -10,6 +10,8 @@
 #include "NpLogTopics.h"
 #include "Pins.h"
 
+#include <Globals.h>
+
 #include <Glacier/ZObject.h>
 #include <Glacier/ZTypeRegistry.h>
 
@@ -408,4 +410,79 @@ void NoPenalty::RestorePendingTools() {
               "pending tools: {} found (written {} min ago): {} tools to push back in the first safehouse visit: {}",
               s_Path.string(), (s_Now - s_Tools->writtenUnix) / 60, s_Tools->tools.size(), IdList(s_Tools->tools));
     });
+}
+
+// The tool-list log (ItemLog.h, the Tools topic). Log only: nothing here
+// changes what the game does.
+
+// Http hook: the item lists a server response holds (the saved lists the game
+// starts from).
+void NoPenalty::LogServerItemLists(uint64_t p_Response, std::string_view p_Text) {
+    // Cheap check first: most responses hold no item list.
+    if (p_Text.find("Items\":[") == std::string_view::npos)
+        return;
+
+    std::lock_guard s_Lock(m_ItemLog.mutex);
+
+    for (const std::string& s_Line : m_ItemLog.log.OnLoaded(fmt::format("server response #{}", p_Response), p_Text))
+        LogTo(np::LogTopic::Tools, "{}", s_Line);
+}
+
+// Event hook: a CpdSet's item lists, compared with the last known ones.
+void NoPenalty::LogSavedItemLists(uint32_t p_EventIndex, std::string_view p_CpdSet) {
+    if (!np::LogTopicOn(np::LogTopic::Tools))
+        return;
+
+    std::lock_guard s_Lock(m_ItemLog.mutex);
+
+    for (const std::string& s_Line : m_ItemLog.log.OnSaved(fmt::format("CpdSet #{}", p_EventIndex), p_CpdSet))
+        LogTo(np::LogTopic::Tools, "{}", s_Line);
+}
+
+// Event hook: item names an event gives (np::ItemNameEvent), for the lines above.
+void NoPenalty::LearnItemNames(std::string_view p_Json) {
+    if (!np::LogTopicOn(np::LogTopic::Tools))
+        return;
+
+    std::lock_guard s_Lock(m_ItemLog.mutex);
+    m_ItemLog.log.LearnNames(p_Json);
+}
+
+// Pin hook, any thread; the safehouse's "Transient items" pins. Each complete
+// iteration (OnRepositoryId ... OnDone, or NoValue when empty) is logged in
+// full the first time in a scene, then only when it changed.
+void NoPenalty::OnSafehouseToolsPin(uint32_t p_PinId, const ZObjectRef& p_Data) {
+    if (!np::LogTopicOn(np::LogTopic::Tools))
+        return;
+
+    if (p_PinId == kOnRepositoryIdPin) {
+        std::string s_Id = RepoIdText(p_Data, m_Tools.repoIdType.load(std::memory_order_relaxed));
+
+        if (s_Id.empty())
+            return;
+
+        std::lock_guard s_Lock(m_ItemLog.mutex);
+        m_ItemLog.listing.push_back(std::move(s_Id));
+        return;
+    }
+
+    if (p_PinId != kOnDonePin && p_PinId != kNoValuePin)
+        return;
+
+    std::lock_guard s_Lock(m_ItemLog.mutex);
+
+    if (const std::optional<std::string> s_Line = m_ItemLog.log.OnSafehouseListed(m_ItemLog.listing))
+        LogTo(np::LogTopic::Tools, "{}", *s_Line);
+
+    m_ItemLog.listing.clear();
+}
+
+// Scene load: the next safehouse listing is logged in full again.
+void NoPenalty::OnItemLogSceneLoad() {
+    if (!m_Tools.repoIdType.load(std::memory_order_relaxed) && Globals::TypeRegistry && *Globals::TypeRegistry)
+        m_Tools.repoIdType.store((*Globals::TypeRegistry)->GetTypeID(ZString("ZRepositoryID")));
+
+    std::lock_guard s_Lock(m_ItemLog.mutex);
+    m_ItemLog.log.OnSceneLoad();
+    m_ItemLog.listing.clear();
 }

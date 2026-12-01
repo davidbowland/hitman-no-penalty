@@ -81,9 +81,14 @@ bool NoPenalty::OnPin(bool p_Output, const ZEntityRef& p_Entity, uint32_t p_PinI
     if (!s_Entity.hasType)
         return false;
 
-    // The Freelancer tools' list in a mission (the safety net, Tools.h).
-    if (s_Entity.id == np::kTransientItemsList && m_MissionOrTeardown.load(std::memory_order_relaxed))
-        OnToolsPin(p_Output, p_PinId, p_Data);
+    // The Freelancer tools' list in a mission (the safety net, Tools.h), and in
+    // the safehouse (the tool-list log only).
+    if (s_Entity.id == np::kTransientItemsList) {
+        if (m_MissionOrTeardown.load(std::memory_order_relaxed))
+            OnToolsPin(p_Output, p_PinId, p_Data);
+        else if (p_Output && m_IsSafehouse.load(std::memory_order_relaxed))
+            OnSafehouseToolsPin(p_PinId, p_Data);
+    }
 
     // The hardcore state and the prestige failure, for the restart; its own
     // cheap id checks come first.

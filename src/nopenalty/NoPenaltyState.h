@@ -5,6 +5,7 @@
 
 #include "DeathRestart.h"
 #include "ExitGuard.h"
+#include "ItemLog.h"
 #include "PendingExit.h"
 #include "Territory.h"
 #include "Tools.h"
@@ -98,6 +99,14 @@ struct ToolsState {
     std::atomic<const void*> repoIdType = nullptr;
     // A fault signaling PushRepositoryId (SafeSignalInputPin).
     std::atomic<bool> loggedRepositorySignalFault = false;
+};
+
+// The tool-list log (ItemLog.h, log_tools). Under mutex (the http, event and pin hooks, any thread): the log
+// itself and the safehouse "Transient items" iteration in progress.
+struct ItemLogState {
+    std::mutex mutex;
+    np::ItemLog log;
+    std::vector<std::string> listing;
 };
 
 // The log-only probe's counters and marks.
