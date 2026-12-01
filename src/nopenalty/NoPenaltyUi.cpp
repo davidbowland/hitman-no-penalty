@@ -1,4 +1,4 @@
-// The mod's menu entry and window: settings, logs and details.
+// The mod's menu entry and window (update, settings, logs and details) and its on-screen notices.
 #include "NoPenalty.h"
 
 #include "NoPenaltyInternal.h"
@@ -12,6 +12,7 @@
 #include <array>
 #include <cfloat>
 #include <cmath>
+#include <string>
 #include <string_view>
 
 using np::Log;
@@ -19,24 +20,131 @@ using namespace npglue;
 
 namespace {
 
-// The showdown reminder (NoPenalty::DrawShowdownNotice): yellow text with a black outline, no background, larger
-// than the UI font. The icon is in the same font, so it is outlined and aligned with the text.
-constexpr const char* kShowdownNoticeText =
-    ICON_MD_WARNING " Reminder: Dying or exiting early results in a campaign loss.";
-constexpr float kShowdownNoticeScale = 1.4f;
-constexpr ImU32 kShowdownNoticeColor = IM_COL32(255, 214, 0, 255);
-constexpr ImU32 kShowdownNoticeOutline = IM_COL32(0, 0, 0, 255);
+// The on-screen notices (DrawNoticeCard): a dark card on the right of the screen with a colored bar down its
+// left edge, a title in that color and a line of text.
+constexpr ImU32 kCardBackground = IM_COL32(20, 22, 27, 230);
+constexpr ImU32 kCardText = IM_COL32(236, 236, 236, 255);
+constexpr ImU32 kAmber = IM_COL32(255, 191, 51, 255);
+constexpr ImU32 kGreen = IM_COL32(92, 214, 122, 255);
+// Sizes against the UI font, and the card's place as parts of the screen.
+constexpr float kCardTitleScale = 1.4f;
+constexpr float kCardBodyScale = 1.2f;
+constexpr float kCardWidth = 0.22f;
+constexpr float kCardRight = 0.0235f;
+constexpr float kCardTop = 0.31f;
+
+constexpr const char* kShowdownTitle = "Showdown";
+constexpr const char* kShowdownBody =
+    "Dying or exiting early results in a campaign loss. Restart from the pause menu still works.";
+
+// The settings window's boxes (Callout): a colored bar on the left and a faint tint of the same color.
+constexpr float kCalloutBar = 3.0f;
+constexpr float kCalloutTint = 0.07f;
+constexpr ImVec4 kAmberColor(1.00f, 0.75f, 0.20f, 1.00f);
+constexpr ImVec4 kGreenColor(0.36f, 0.84f, 0.48f, 1.00f);
+
+constexpr const char* kSdkReleases = "https://github.com/OrfeasZ/ZHMModSDK/releases";
 
 // A setting row with no start-up status line.
 const std::string kNoStatus;
 
 // The mark beside a saved setting that takes effect at the next game start.
-constexpr ImVec4 kPendingColor(1.00f, 0.75f, 0.20f, 1.00f);
+constexpr ImVec4 kPendingColor = kAmberColor;
+
+// A notice card on the right of the screen, drawn over everything (no window, so nothing to click). The icon
+// sits beside the title's first line; the title and text wrap to the card.
+void DrawNoticeCard(ImU32 p_Tone, const char* p_Icon, std::string_view p_Title, std::string_view p_Body) {
+    ImFont* s_Font = ImGui::GetFont();
+    const float s_Base = ImGui::GetFontSize();
+    const float s_TitleSize = std::round(s_Base * kCardTitleScale);
+    const float s_BodySize = std::round(s_Base * kCardBodyScale);
+    const ImGuiViewport* s_Viewport = ImGui::GetMainViewport();
+    const float s_Margin = std::round(s_Viewport->Size.x * kCardRight);
+    const float s_Width = std::round(
+        std::min(std::max(s_Viewport->Size.x * kCardWidth, s_Base * 20.0f), s_Viewport->Size.x - 2.0f * s_Margin));
+    const float s_PadX = std::round(s_TitleSize * 0.65f);
+    const float s_PadY = std::round(s_TitleSize * 0.5f);
+    const float s_Bar = std::max(3.0f, std::round(s_TitleSize * 0.2f));
+    const float s_Gap = std::round(s_TitleSize * 0.3f);
+    const float s_IconWidth = s_Font->CalcTextSizeA(s_TitleSize, FLT_MAX, 0.0f, p_Icon).x;
+    const float s_TextWidth = std::max(s_Width - s_Bar - 2.0f * s_PadX, 1.0f);
+    const float s_TitleWidth = std::max(s_TextWidth - s_IconWidth - s_Gap, 1.0f);
+    const char* s_Title = p_Title.data();
+    const char* s_TitleEnd = s_Title + p_Title.size();
+    const char* s_Body = p_Body.data();
+    const char* s_BodyEnd = s_Body + p_Body.size();
+    const float s_TitleHeight = s_Font->CalcTextSizeA(s_TitleSize, FLT_MAX, s_TitleWidth, s_Title, s_TitleEnd).y;
+    const float s_BodyHeight = s_Font->CalcTextSizeA(s_BodySize, FLT_MAX, s_TextWidth, s_Body, s_BodyEnd).y;
+    const float s_Between = std::round(s_BodySize * 0.3f);
+
+    const ImVec2 s_Min(std::round(s_Viewport->Pos.x + s_Viewport->Size.x - s_Margin - s_Width),
+                       std::round(s_Viewport->Pos.y + s_Viewport->Size.y * kCardTop));
+    const ImVec2 s_Max(s_Min.x + s_Width,
+                       std::round(s_Min.y + 2.0f * s_PadY + s_TitleHeight + s_Between + s_BodyHeight));
+    const float s_Rounding = std::round(s_Base * 0.2f);
+    ImDrawList* s_DrawList = ImGui::GetForegroundDrawList();
+
+    s_DrawList->AddRectFilled(s_Min, s_Max, kCardBackground, s_Rounding);
+    s_DrawList->AddRectFilled(s_Min, ImVec2(s_Min.x + s_Bar, s_Max.y), p_Tone, s_Rounding,
+                              ImDrawFlags_RoundCornersLeft);
+
+    const float s_TextX = s_Min.x + s_Bar + s_PadX;
+    const float s_TitleY = s_Min.y + s_PadY;
+    s_DrawList->AddText(s_Font, s_TitleSize, ImVec2(s_TextX, s_TitleY), p_Tone, p_Icon);
+    s_DrawList->AddText(s_Font, s_TitleSize, ImVec2(s_TextX + s_IconWidth + s_Gap, s_TitleY), p_Tone, s_Title,
+                        s_TitleEnd, s_TitleWidth);
+    s_DrawList->AddText(s_Font, s_BodySize, ImVec2(s_TextX, s_TitleY + s_TitleHeight + s_Between), kCardText, s_Body,
+                        s_BodyEnd, s_TextWidth);
+}
+
+// A box with a p_Color bar down its left edge and a faint tint of it, around what p_Draw draws. p_Draw gets the
+// width its text wraps to.
+template <class F>
+void Callout(const ImVec4& p_Color, F&& p_Draw) {
+    const ImGuiStyle& s_Style = ImGui::GetStyle();
+    ImDrawList* s_DrawList = ImGui::GetWindowDrawList();
+    const ImVec2 s_Start = ImGui::GetCursorScreenPos();
+    const float s_Width = ImGui::GetContentRegionAvail().x;
+    const float s_PadX = s_Style.FramePadding.x + kCalloutBar;
+    const float s_PadY = s_Style.FramePadding.y;
+
+    // The content first (channel 1), then the box behind it (channel 0) once its height is known.
+    s_DrawList->ChannelsSplit(2);
+    s_DrawList->ChannelsSetCurrent(1);
+    ImGui::Dummy(ImVec2(0.0f, s_PadY));
+    ImGui::Indent(s_PadX);
+    ImGui::BeginGroup();
+    p_Draw(std::max(s_Width - 2.0f * s_PadX, 1.0f));
+    ImGui::EndGroup();
+    ImGui::Unindent(s_PadX);
+    const float s_Bottom = ImGui::GetItemRectMax().y + s_PadY;
+    ImGui::Dummy(ImVec2(0.0f, s_PadY));
+
+    s_DrawList->ChannelsSetCurrent(0);
+    const ImVec2 s_End(s_Start.x + s_Width, s_Bottom);
+    ImVec4 s_Tint = p_Color;
+    s_Tint.w = kCalloutTint;
+    s_DrawList->AddRectFilled(s_Start, s_End, ImGui::GetColorU32(s_Tint));
+    s_DrawList->AddRectFilled(s_Start, ImVec2(s_Start.x + kCalloutBar, s_End.y), ImGui::GetColorU32(p_Color));
+    s_DrawList->ChannelsMerge();
+}
+
+// An icon and a heading in p_Color, wrapped to p_Width.
+void CalloutHeading(const ImVec4& p_Color, const char* p_Icon, std::string_view p_Text, float p_Width) {
+    ImGui::TextColored(p_Color, "%s", p_Icon);
+    const float s_Used = ImGui::GetItemRectSize().x + ImGui::GetStyle().ItemSpacing.x;
+    ImGui::SameLine();
+    np::WrappedText(p_Text, std::max(p_Width - s_Used, 1.0f), &p_Color);
+}
+
+std::string Megabytes(uint64_t p_Bytes) {
+    return fmt::format("{:.1f} MB", static_cast<double>(p_Bytes) / (1024.0 * 1024.0));
+}
 
 } // namespace
 
 // Rows are drawn in this order, so each heading's rows stay together.
-const std::array<NoPenalty::NpSetting, 13> NoPenalty::kNpSettings {{
+const std::array<NoPenalty::NpSetting, 15> NoPenalty::kNpSettings {{
     {"freelancer_straight_to_safehouse", "Main menu", "Freelancer goes straight to the safehouse",
      "Choosing Freelancer on the main menu takes you straight to the safehouse, without the Freelancer page (the "
      "planning screen shows for a moment and starts by itself). Freelancer under Game Modes still opens the "
@@ -74,16 +182,27 @@ const std::array<NoPenalty::NpSetting, 13> NoPenalty::kNpSettings {{
      "you have chosen the penalty-free exit. Doesn't work in showdowns.",
      true, true, 6, &NoPenalty::m_AutoRestartDeath},
     {"showdown_reminder", "Mission", "Remind me at a showdown",
-     "When a showdown mission starts, shows a reminder at the top of the screen for a few seconds: dying or "
+     "When a showdown mission starts, shows a reminder on the right of the screen for a few seconds: dying or "
      "exiting early results in a campaign loss.",
      true, true, 7, &NoPenalty::m_ShowdownReminder},
     {"keep_on_abort_campaign", "Campaign", "Keep tools and merces when aborting",
      "Aborting a Freelancer campaign at the safehouse no longer takes away your Freelancer tools or merces, so "
      "aborting is free. The campaign still ends, and you can start a new one.",
      true, true, 4, &NoPenalty::m_KeepOnAbort},
+    {"check_for_updates", "Updates", "Check for updates",
+     "Each time the game starts (and when you turn this on), NoPenalty asks GitHub whether a newer version is out. If "
+     "one is, it tells you on "
+     "your first safehouse visit and at the top of this window, where you can install it. Nothing is downloaded "
+     "unless you choose to update or turn on \"Install updates automatically\".",
+     true, true, 13, &NoPenalty::m_CheckForUpdates},
+    {"auto_update", "Updates", "Install updates automatically",
+     "When the game starts and a newer version is out, NoPenalty downloads and installs it. The new version runs "
+     "from the next time you start the game. Turning this on installs an update that's waiting. Needs \"Check for "
+     "updates\" on.",
+     false, true, 14, &NoPenalty::m_AutoUpdate},
     // The log switches: np::LogTopicKey's keys (NpLogTopics.h), in alphabetical order of label.
     {"log_game_events", nullptr, "Log: level loads and game events",
-     "Writes level loads and the game signals, events, saves and menu pages No Penalty watches to the log file, "
+     "Writes level loads and the game signals, events, saves and menu pages NoPenalty watches to the log file, "
      "and how the main menu's Freelancer shortcut was set up, for troubleshooting. Most of the log's lines come "
      "from this.",
      false, true, 11, nullptr, np::LogTopic::GameEvents},
@@ -107,7 +226,7 @@ const std::array<NoPenalty::NpSetting, 13> NoPenalty::kNpSettings {{
 }};
 
 void NoPenalty::OnDrawMenu() {
-    if (ImGui::Button(ICON_MD_REPLAY " NO PENALTY") && m_MenuButtonDebounce.Accept(ImGui::GetTime()))
+    if (ImGui::Button(ICON_MD_REPLAY " NoPenalty") && m_MenuButtonDebounce.Accept(ImGui::GetTime()))
         m_ShowWindow = !m_ShowWindow;
 }
 
@@ -115,7 +234,9 @@ void NoPenalty::OnDrawUI(bool p_HasFocus) {
     CheckRestartWatchdog();
     CheckExitGuardTimers();
     CheckEndScreen();
+    CheckUpdateNotice();
     DrawShowdownNotice();
+    DrawUpdateNotice();
 
     if (!p_HasFocus || !m_ShowWindow)
         return;
@@ -133,11 +254,12 @@ void NoPenalty::OnDrawUI(bool p_HasFocus) {
     ImGui::SetNextWindowSizeConstraints(ImVec2(s_Viewport.x * 0.35f, 0.0f), s_Viewport);
 
     // Touch-friendly: drag the body to scroll, with a wide scrollbar (np::TouchScroll).
-    if (m_Window.Begin(ICON_MD_REPLAY " No Penalty###nopenalty", &m_ShowWindow)) {
+    if (m_Window.Begin(ICON_MD_REPLAY " NoPenalty###nopenalty", &m_ShowWindow)) {
         // No action buttons: the pause menu's Exit and Restart do the work.
         np::WrappedTextAvail("This mod is fan-made and not affiliated with or endorsed by IO Interactive. By using it, "
                              "you agree that you are doing so of your own free will and at your own risk.");
         ImGui::Spacing();
+        DrawUpdateSection();
         DrawSettingsSection();
         DrawLogsSection();
         DrawDetailsSection(s_Snapshot);
@@ -153,29 +275,168 @@ void NoPenalty::DrawShowdownNotice() {
         return;
     }
 
-    if (!m_ShowdownNotice.Visible(ImGui::GetTime()))
+    if (m_ShowdownNotice.Visible(ImGui::GetTime()))
+        DrawNoticeCard(kAmber, ICON_MD_WARNING, kShowdownTitle, kShowdownBody);
+}
+
+// The notice for the first safehouse visit of the session, picked once the updater has settled.
+void NoPenalty::CheckUpdateNotice() {
+    if (m_UpdateNoticePicked || !m_SafehousePlaying.load())
         return;
 
-    // Drawn straight onto the screen (no window), centred near the top. The outline is the text drawn in black at
-    // every offset within its radius, under the yellow; whole-pixel positions keep the glyphs sharp.
-    ImFont* s_Font = ImGui::GetFont();
-    const float s_Size = ImGui::GetFontSize() * kShowdownNoticeScale;
-    const float s_Outline = std::max(1.0f, std::round(s_Size / 12.0f));
-    const ImVec2 s_TextSize = s_Font->CalcTextSizeA(s_Size, FLT_MAX, 0.0f, kShowdownNoticeText);
-    const ImGuiViewport* s_Viewport = ImGui::GetMainViewport();
-    const ImVec2 s_Pos(std::round(s_Viewport->Pos.x + (s_Viewport->Size.x - s_TextSize.x) * 0.5f),
-                       std::round(s_Viewport->Pos.y + s_Viewport->Size.y * 0.12f - s_TextSize.y * 0.5f));
-    ImDrawList* s_DrawList = ImGui::GetForegroundDrawList();
-    const int s_Radius = static_cast<int>(s_Outline);
+    const UpdateShared s_Update = UpdateSnapshot();
+    const std::optional<np::UpdateNotice> s_Notice =
+        np::PickUpdateNotice(s_Update.status, m_AutoUpdate.load(), m_JustUpdated);
 
-    for (int s_Dy = -s_Radius; s_Dy <= s_Radius; ++s_Dy)
-        for (int s_Dx = -s_Radius; s_Dx <= s_Radius; ++s_Dx)
-            if ((s_Dx != 0 || s_Dy != 0) && s_Dx * s_Dx + s_Dy * s_Dy <= s_Radius * s_Radius + 1)
-                s_DrawList->AddText(s_Font, s_Size,
-                                    ImVec2(s_Pos.x + static_cast<float>(s_Dx), s_Pos.y + static_cast<float>(s_Dy)),
-                                    kShowdownNoticeOutline, kShowdownNoticeText);
+    if (!s_Notice)
+        return;
 
-    s_DrawList->AddText(s_Font, s_Size, s_Pos, kShowdownNoticeColor, kShowdownNoticeText);
+    m_UpdateNoticePicked = true;
+    m_UpdateNoticeKind = *s_Notice;
+    m_UpdateNoticeVersion = np::VersionText(
+        *s_Notice == np::UpdateNotice::Updated || !s_Update.release ? m_Version : s_Update.release->version);
+
+    if (*s_Notice == np::UpdateNotice::None)
+        return;
+
+    m_UpdateNotice.Post();
+
+    // Announced once: the next session announces nothing for this version.
+    if (*s_Notice == np::UpdateNotice::Updated)
+        SetSetting(kSettings, kLastVersionKey, np::VersionText(m_Version));
+
+    constexpr std::array<const char*, 5> kNames {"none", "update available", "installed, restart to use it", "updated",
+                                                 "needs attention"};
+    Log("updates: safehouse notice: {} ({})", kNames[static_cast<size_t>(*s_Notice)], // always: updates
+        m_UpdateNoticeVersion);
+}
+
+void NoPenalty::DrawUpdateNotice() {
+    if (!m_UpdateNotice.Visible(ImGui::GetTime()))
+        return;
+
+    const std::string& s_Version = m_UpdateNoticeVersion;
+
+    switch (m_UpdateNoticeKind) {
+        case np::UpdateNotice::Available:
+            DrawNoticeCard(kAmber, ICON_MD_SYSTEM_UPDATE, fmt::format("NoPenalty {} is available", s_Version),
+                           "Press ~ and open NoPenalty to update.");
+            break;
+        case np::UpdateNotice::Installed:
+            DrawNoticeCard(kGreen, ICON_MD_RESTART_ALT, fmt::format("NoPenalty {} has been installed", s_Version),
+                           "Restart the game to start using it.");
+            break;
+        case np::UpdateNotice::Updated:
+            DrawNoticeCard(kGreen, ICON_MD_CHECK_CIRCLE, fmt::format("NoPenalty updated to {}", s_Version),
+                           "Press ~ and open NoPenalty to see what's new.");
+            break;
+        case np::UpdateNotice::Attention:
+            DrawNoticeCard(kAmber, ICON_MD_WARNING, "NoPenalty update needs your attention",
+                           "Press ~ and open NoPenalty.");
+            break;
+        case np::UpdateNotice::None: break;
+    }
+}
+
+// The box at the top of the window while there is an update to offer, under way, done or failed.
+void NoPenalty::DrawUpdateSection() {
+    const UpdateShared s_Update = UpdateSnapshot();
+    const np::UpdateSection s_Section = np::PickUpdateSection(s_Update.status, m_JustUpdated);
+
+    if (s_Section == np::UpdateSection::Hidden)
+        return;
+
+    const std::string s_Newest = s_Update.release ? np::VersionText(s_Update.release->version) : std::string();
+    const std::string s_Current = np::VersionText(m_Version);
+    const ImVec4 s_Disabled = ImGui::GetStyle().Colors[ImGuiCol_TextDisabled];
+    const bool s_Good = s_Section == np::UpdateSection::Installed || s_Section == np::UpdateSection::JustUpdated;
+    const ImVec4& s_Color = s_Good ? kGreenColor : kAmberColor;
+
+    ImGui::PushID("np-update");
+    Callout(s_Color, [&](float p_Width) {
+        switch (s_Section) {
+            case np::UpdateSection::Available:
+                CalloutHeading(s_Color, ICON_MD_SYSTEM_UPDATE, "Update available", p_Width);
+                np::WrappedText(
+                    fmt::format("NoPenalty {} is out. You have {}.", s_Newest, np::VersionText(m_CheckVersion)),
+                    p_Width);
+
+                if (ImGui::Button(fmt::format(ICON_MD_DOWNLOAD " Update to {}", s_Newest).c_str()) &&
+                    m_SettingsDebounce.Accept(ImGui::GetTime())) {
+                    Log("updates: install {} chosen in the overlay", s_Newest); // always: updates
+                    StartUpdateWork(true);
+                }
+
+                ImGui::SameLine();
+                ImGui::AlignTextToFramePadding();
+
+                if (ImGui::TextLink("What's new"))
+                    OpenUrl(ReleaseUrl(s_Update.release->version));
+
+                np::WrappedText("The game keeps running. The new version starts the next time you open the game.",
+                                p_Width, &s_Disabled);
+                break;
+
+            case np::UpdateSection::Downloading: {
+                const uint64_t s_Received = m_UpdateReceived.load();
+                const uint64_t s_Total = std::max<uint64_t>(m_UpdateTotal.load(), 1);
+                CalloutHeading(s_Color, ICON_MD_SYSTEM_UPDATE, "Updating", p_Width);
+                np::WrappedText(fmt::format("Downloading NoPenalty {}...", s_Newest), p_Width);
+                ImGui::ProgressBar(static_cast<float>(std::min(s_Received, s_Total)) / static_cast<float>(s_Total),
+                                   ImVec2(p_Width, 0.0f),
+                                   fmt::format("{} of {}", Megabytes(s_Received), Megabytes(s_Total)).c_str());
+                break;
+            }
+
+            case np::UpdateSection::Installed:
+                CalloutHeading(s_Color, ICON_MD_CHECK_CIRCLE, "Update installed", p_Width);
+                np::WrappedText(
+                    fmt::format("NoPenalty {} has been installed. Restart the game to start using it.", s_Newest),
+                    p_Width);
+                break;
+
+            case np::UpdateSection::NeedsSdk:
+                CalloutHeading(s_Color, ICON_MD_WARNING, "Update ZHMModSDK first", p_Width);
+                np::WrappedText(fmt::format("NoPenalty {} needs ZHMModSDK {} or newer. You have {}.", s_Newest,
+                                            np::VersionText(s_Update.release->minSdk),
+                                            m_SdkVersion ? np::VersionText(*m_SdkVersion) : "an unknown version"),
+                                p_Width);
+
+                if (ImGui::Button(ICON_MD_OPEN_IN_NEW " ZHMModSDK releases") &&
+                    m_SettingsDebounce.Accept(ImGui::GetTime()))
+                    OpenUrl(kSdkReleases);
+
+                np::WrappedText("github.com/OrfeasZ/ZHMModSDK/releases. After updating ZHMModSDK, restart the game and "
+                                "come back here.",
+                                p_Width, &s_Disabled);
+                break;
+
+            case np::UpdateSection::Failed:
+                CalloutHeading(s_Color, ICON_MD_ERROR_OUTLINE, "Update failed", p_Width);
+                np::WrappedText(s_Update.error, p_Width);
+
+                // Not after a failure that left the DLL renamed: the message says how to put it back.
+                if (!s_Update.dllMissing && ImGui::Button(ICON_MD_REFRESH " Try again") &&
+                    m_SettingsDebounce.Accept(ImGui::GetTime())) {
+                    Log("updates: install {} retried in the overlay", s_Newest); // always: updates
+                    StartUpdateWork(true);
+                }
+
+                break;
+
+            case np::UpdateSection::JustUpdated:
+                CalloutHeading(s_Color, ICON_MD_CHECK_CIRCLE, fmt::format("Updated to {}", s_Current), p_Width);
+
+                if (ImGui::TextLink(fmt::format("What's new in {}", s_Current).c_str()))
+                    OpenUrl(ReleaseUrl(m_Version));
+
+                break;
+
+            case np::UpdateSection::Hidden: break;
+        }
+    });
+    ImGui::PopID();
+    ImGui::Spacing();
 }
 
 bool NoPenalty::Fold(const char* p_Label, bool& p_Open) {
@@ -194,10 +455,14 @@ void NoPenalty::DrawSettingsSection() {
     // A heading, not a fold: this is the window's main content.
     ImGui::SeparatorText("Settings");
     np::WrappedTextAvail("Changes save at once. Tap " ICON_MD_HELP_OUTLINE " for what a setting does.");
-    // Amber, so it doesn't read as more boilerplate.
-    ImGui::PushStyleColor(ImGuiCol_Text, kPendingColor);
-    np::WrappedTextAvail(ICON_MD_WARNING_AMBER " In showdowns, dying or exiting early results in a campaign loss.");
-    ImGui::PopStyleColor();
+    // A quiet amber box, so it doesn't read as more boilerplate.
+    Callout(kAmberColor, [](float p_Width) {
+        ImGui::TextColored(kAmberColor, ICON_MD_WARNING_AMBER);
+        const float s_Used = ImGui::GetItemRectSize().x + ImGui::GetStyle().ItemSpacing.x;
+        ImGui::SameLine();
+        np::WrappedText("Showdowns: dying or exiting early results in a campaign loss.",
+                        std::max(p_Width - s_Used, 1.0f));
+    });
     DrawSettingRows(false);
     ImGui::Spacing();
 }
@@ -285,6 +550,20 @@ void NoPenalty::DrawSettingRows(bool p_Logs) {
             if (s_Setting.topic)
                 np::SetLogTopicOn(*s_Setting.topic, s_On);
 
+            // Turning an update setting on acts now rather than at the next game start: Install updates
+            // automatically installs a waiting update (if Check for updates is on), and Check for updates checks.
+            const np::UpdateStatus s_UpdateStatus = UpdateSnapshot().status;
+
+            if (s_On && s_Setting.value == &NoPenalty::m_AutoUpdate && m_CheckForUpdates.load() &&
+                s_UpdateStatus == np::UpdateStatus::Available) {
+                if (StartUpdateWork(true))
+                    Log("updates: auto_update turned on; installing the waiting update"); // always: updates
+            }
+            else if (s_On && s_Setting.value == &NoPenalty::m_CheckForUpdates &&
+                     s_UpdateStatus == np::UpdateStatus::Off) {
+                StartUpdateWork(false);
+            }
+
             Log("settings: {} = {} (set in the overlay{})", s_Setting.key, s_On, // always: settings
                 s_Setting.live ? "" : "; applies at the next game start");
         }
@@ -356,6 +635,6 @@ void NoPenalty::DrawDetailsSection(const OverlaySnapshot& p_Snapshot) {
                                      m_Probe.sceneActions.load(std::memory_order_relaxed),
                                      m_Probe.sceneExitPins.load(std::memory_order_relaxed)));
     np::WrappedTextAvail(
-        "No Penalty writes the details to NoPenalty.log. Watching changes nothing in the game; only the "
+        "NoPenalty writes the details to NoPenalty.log. Watching changes nothing in the game; only the "
         "penalty-free exit stops a penalty.");
 }

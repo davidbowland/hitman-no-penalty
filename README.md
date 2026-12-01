@@ -10,7 +10,7 @@ A [ZHMModSDK](https://github.com/OrfeasZ/ZHMModSDK) mod for HITMAN World of Assa
 2. Download `NoPenalty-<version>.zip` from [Releases](../../releases).
 3. Close the game. Open the game's folder (in Steam: right-click the game, then **Manage** > **Browse local files**) and copy the zip's `Retail` folder into it.
 4. Start the game, press `~`, turn on **NoPenalty** in the mod list, and restart the game.
-5. Press `~` and click **NO PENALTY** for the settings.
+5. Press `~` and click **NoPenalty** for the settings.
 
 Works on Windows, and on Linux and the Steam Deck through Proton.
 
@@ -26,10 +26,11 @@ Options this mod provides:
 - restart automatically when 47 dies
 - restart automatically when the prestige objective fails in hardcore mode
 - show a reminder when a showdown starts that dying or exiting early results in a campaign loss
+- check for new versions of the mod and install them with one click or automatically
 
 Every option can be turned on or off in the in-game menu. Changes to the first two take effect after you restart the game.
 
-**Showdowns** In showdowns, dying or exiting early results in a campaign loss, as it would without the mod. Restart from the pause menu still works.
+**Showdowns.** In showdowns, dying or exiting early results in a campaign loss, as it would without the mod. Restarting from the pause menu still works.
 
 **Alerted missions.** The game ends your campaign when a location is both alerted and failed. After a penalty-free exit from an alerted mission, NoPenalty takes the location off alert on your next safehouse visit. If that doesn't work, the location stays alerted and failed, and your campaign can end.
 
@@ -39,6 +40,7 @@ Every option can be turned on or off in the in-game menu. Changes to the first t
 - **Reporting a bug**: attach both logs, and say what you did and roughly when.
 - **Uninstalling**: if you used **Show Restart**, turn it off and restart the game once, so NoPenalty removes the game package it adds. Then turn NoPenalty off in the SDK's mod list.
 - **`nopenalty-pending-exit.txt`** and **`nopenalty-pending-tools.txt`**: NoPenalty's own files in `Retail/mods`. They delete themselves; leave them alone.
+- **`NoPenalty.dll.old`**: the version an update replaced. NoPenalty deletes it the next time the game starts.
 
 ## Building from source
 

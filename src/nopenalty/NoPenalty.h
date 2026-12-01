@@ -10,6 +10,7 @@
 #include "Territory.h"
 #include "Tools.h"
 #include "TouchScroll.h"
+#include "Update.h"
 #include "Debounce.h"
 #include "ScreenNotice.h"
 #include "Watch.h"
@@ -35,6 +36,7 @@
 #include <string>
 #include <system_error>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 class ZAchievementManagerSimple;
@@ -50,6 +52,7 @@ class ZHttpResultDynamicObject;
 // - pause_restart, freelancer_straight_to_safehouse: menu files in the mod's patch package (PauseRestart.h,
 //   QuickStart.h).
 // - showdown_reminder: the showdown notice (np::ScreenNotice, drawn in OnDrawUI).
+// - check_for_updates, auto_update: the updater (Update.h, UpdateGlue.cpp).
 // Everything else the hooks see is only logged.
 class NoPenalty : public IPluginInterface {
 public:
@@ -110,7 +113,7 @@ private:
         std::atomic<bool> NoPenalty::* value = nullptr; // what it sets (none for log ones)
         std::optional<np::LogTopic> topic {};           // a log switch's topic
     };
-    static const std::array<NpSetting, 13> kNpSettings;
+    static const std::array<NpSetting, 15> kNpSettings;
 
     bool LoadBool(std::string_view p_Key, bool p_Default);
 
@@ -211,6 +214,32 @@ private:
     void CheckEndScreen();
     void UpdateFailedRecord(uint32_t p_EventIndex, std::string_view p_CpdSet);
 
+    // The updater (UpdateGlue.cpp; Update.h has the rest). The [settings] key holding the version the player
+    // last saw a notice for.
+    static constexpr std::string_view kLastVersionKey = "last_version";
+    // For testing the updater, an undocumented [settings] key: the version the update check compares the newest
+    // release against, in place of this build's ("1.3.8" is offered 1.4.0).
+    static constexpr std::string_view kTestVersionKey = "test_current_version";
+    struct UpdateShared {
+        np::UpdateStatus status = np::UpdateStatus::Off;
+        std::optional<np::UpdateManifest> release; // the newest release, once checked
+        std::string error;                         // InstallFailed: what to tell the player
+        bool dllMissing = false; // InstallFailed: the DLL couldn't be put back, so error says how to; no retry
+    };
+    void InitUpdates(bool p_ExistingInstall);
+    void StopUpdates();
+    bool StartUpdateWork(bool p_Install);
+    void RunUpdateCheck(const std::stop_token& p_Stop);
+    void RunUpdateInstall(const std::stop_token& p_Stop);
+    void SetUpdateStatus(np::UpdateStatus p_Status, std::string p_Error = {}, bool p_DllMissing = false);
+    UpdateShared UpdateSnapshot();
+    static std::string ReleaseUrl(const np::Version& p_Version);
+    static void OpenUrl(const std::string& p_Url);
+    // Render thread: picks the first safehouse visit's notice, draws it, and draws the window's update section.
+    void CheckUpdateNotice();
+    void DrawUpdateNotice();
+    void DrawUpdateSection();
+
     void OnFrameUpdate(const SGameUpdateEvent& p_UpdateEvent);
     void SendRestartLevel();
     ZEntityRef GetLevelControlEntity(std::string* p_Reason);
@@ -263,6 +292,8 @@ private:
     std::atomic<bool> m_AutoRestartPrestige = true; // auto_restart_on_hardcore_prestige_fail
     std::atomic<bool> m_AutoRestartDeath = true;    // auto_restart_on_death
     std::atomic<bool> m_ShowdownReminder = true;    // showdown_reminder
+    std::atomic<bool> m_CheckForUpdates = true;     // check_for_updates
+    std::atomic<bool> m_AutoUpdate = false;         // auto_update
     std::atomic<bool> m_PauseRestart = false;       // pause_restart (start-up only)
     std::atomic<bool> m_QuickStart = false;         // freelancer_straight_to_safehouse (start-up only)
     // Render thread: the ini's value per setting key, read in Init and written by the Settings section.
@@ -276,6 +307,8 @@ private:
     // read by the pin hooks.
     std::atomic<bool> m_IsSafehouse = false; // the Freelancer safehouse
     std::atomic<bool> m_IsFrontend = false;  // a front-end scene such as the main menu
+    // The safehouse reached eLoading_ScenePlaying; cleared at scene load and clear. Read by CheckUpdateNotice.
+    std::atomic<bool> m_SafehousePlaying = false;
 
     // Armed by the pause menu's Exit (pin hooks) or by a death restart, read by the pin hooks, advanced by the
     // scene hooks and timers.
@@ -337,6 +370,26 @@ private:
     static constexpr double kShowdownNoticeSeconds = 6.0;
     np::ScreenNotice m_ShowdownNotice {kShowdownNoticeSeconds};
 
+    // The updater. Set in Init: this build's version, the running ZHMModSDK's (empty when unreadable), and
+    // whether this is the first session on a newer version than the player last saw a notice for.
+    np::Version m_Version;
+    // The version the update check compares against: m_Version, or test_current_version when set.
+    np::Version m_CheckVersion;
+    std::optional<np::Version> m_SdkVersion;
+    bool m_JustUpdated = false;
+    // Written by the updater thread, read by the overlay.
+    std::mutex m_UpdateMutex;
+    UpdateShared m_Update;
+    std::atomic<uint64_t> m_UpdateReceived = 0; // the DLL download's bytes so far, and its size
+    std::atomic<uint64_t> m_UpdateTotal = 0;
+    std::atomic<bool> m_UpdateBusy = false; // m_UpdateThread is running
+    // Render thread: the first safehouse visit's notice, once picked.
+    static constexpr double kUpdateNoticeSeconds = 12.0;
+    np::ScreenNotice m_UpdateNotice {kUpdateNoticeSeconds};
+    bool m_UpdateNoticePicked = false;
+    np::UpdateNotice m_UpdateNoticeKind = np::UpdateNotice::None;
+    std::string m_UpdateNoticeVersion;
+
     // Render thread only.
     bool m_ShowWindow = false;
     np::TouchScroll m_Window; // the overlay window (drag to scroll)
@@ -345,6 +398,9 @@ private:
     np::Debounce m_FoldDebounce {np::kTapDebounceSeconds};
     bool m_LogsOpen = false;
     bool m_DetailsOpen = false;
+
+    // Last, so it is joined (~NoPenalty stops it first) before the members it uses are destroyed.
+    std::jthread m_UpdateThread;
 };
 
 DECLARE_ZHM_PLUGIN(NoPenalty)

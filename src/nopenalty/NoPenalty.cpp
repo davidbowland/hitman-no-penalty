@@ -100,6 +100,8 @@ std::string EnumLabel(const char* p_Name, E p_Value) {
 } // namespace
 
 NoPenalty::~NoPenalty() {
+    StopUpdates();
+
     if (m_FrameUpdateRegistered) {
         const ZMemberDelegate<NoPenalty, void(const SGameUpdateEvent&)> s_Delegate(this, &NoPenalty::OnFrameUpdate);
         Globals::GameLoopManager->UnregisterFrameUpdate(s_Delegate, 1, EUpdateMode::eUpdatePlayMode);
@@ -137,6 +139,8 @@ void NoPenalty::Init() {
 
     GuardedHook("Init", [&] {
         Log("NoPenalty {} loaded (SDK {})", kVersion, ZHMMODSDK_VER); // always: startup
+        // Before the settings are read (reading writes absent keys): whether the ini is from an earlier install.
+        const bool s_ExistingInstall = HasSetting(kSettings, "auto_arm_exit");
 
         // One line per setting as read; what each does is in the settings'
         // tooltips.
@@ -184,6 +188,9 @@ void NoPenalty::Init() {
 
         // The log switches (NpLogTopics.h), applied at once when changed.
         s_ReadSettings([](const NpSetting& p_Setting) { return p_Setting.topic.has_value(); });
+
+        // Before the detours, so a session where they fail can still fetch a fix.
+        InitUpdates(s_ExistingInstall);
 
         // Each detour in its own guard, so a throw in one does not skip the
         // ones after it; one line lists what was installed and what failed.
@@ -355,6 +362,7 @@ DEFINE_PLUGIN_DETOUR(NoPenalty, bool, ZEntitySceneContext_LoadScene, ZEntityScen
 
         m_MissionOrTeardown.store(s_IsMission);
         m_IsSafehouse.store(np::IsSafehouseScene(s_SceneView));
+        m_SafehousePlaying.store(false);
         OnItemLogSceneLoad();
 
         for (size_t i = 0; i < np::kProgressProbeCount; ++i) {
@@ -461,6 +469,7 @@ DEFINE_PLUGIN_DETOUR(NoPenalty, void, ZEntitySceneContext_ClearScene, ZEntitySce
         // guard) until the next scene load.
         const np::DisarmReason s_Disarm = m_ExitGuard.OnSceneCleared();
         const bool s_WasSafehouse = m_IsSafehouse.exchange(false);
+        m_SafehousePlaying.store(false);
         // An un-alert not yet run, or still retrying its lookup.
         const int s_UnalertRetry = s_WasSafehouse ? m_Unalert.retry.exchange(np::kNoUnalert) : np::kNoUnalert;
         int s_PendingUnalert = s_WasSafehouse ? m_ExitGuard.PendingUnalert() : np::kNoUnalert;
@@ -605,6 +614,9 @@ DEFINE_PLUGIN_DETOUR(NoPenalty, void, ZEntitySceneContext_SetLoadingStage, ZEnti
             // next load is never its own.
             m_Death.restartUnderWay = false;
             OnScenePlaying();
+
+            if (m_IsSafehouse.load())
+                m_SafehousePlaying.store(true);
 
             if (m_ShowdownReminder.load() && m_MissionOrTeardown.load() && m_Exit.missionHotTerritory.load() >= 0) {
                 m_ShowdownNotice.Post();

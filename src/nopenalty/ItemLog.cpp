@@ -68,7 +68,8 @@ std::vector<std::pair<std::string, std::string>> ItemNamesIn(std::string_view p_
         const size_t s_IdStart = s_IdAt + s_IdKey.size();
         const size_t s_IdEnd = p_Json.find('"', s_IdStart);
 
-        if (s_Name.empty() || s_Name.find("\"ItemName\"") != std::string_view::npos || s_IdEnd == std::string_view::npos)
+        if (s_Name.empty() || s_Name.find("\"ItemName\"") != std::string_view::npos ||
+            s_IdEnd == std::string_view::npos)
             continue;
 
         const std::string_view s_Id = p_Json.substr(s_IdStart, s_IdEnd - s_IdStart);

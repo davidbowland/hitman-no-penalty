@@ -19,12 +19,12 @@ namespace {
 // The hooks (PinHookGlue.cpp, ProbeLog.cpp, NoPenalty.cpp's scene and event
 // detours), the glue they call into, and the overlay. Moving a hook to
 // another file means changing this list.
-constexpr std::array<std::string_view, 13> kHookFiles {
+constexpr std::array<std::string_view, 14> kHookFiles {
     "src/nopenalty/PinHookGlue.cpp",      "src/nopenalty/ProbeLog.cpp",    "src/nopenalty/NoPenalty.cpp",
     "src/nopenalty/NoPenaltyUi.cpp",      "src/nopenalty/ToggleGlue.cpp",  "src/nopenalty/RestartGlue.cpp",
     "src/nopenalty/DeathRestartGlue.cpp", "src/nopenalty/ArrivalGlue.cpp", "src/nopenalty/ExitGlue.cpp",
     "src/nopenalty/UnalertGlue.cpp",      "src/nopenalty/ToolsGlue.cpp",   "src/nopenalty/PendingExitGlue.cpp",
-    "src/nopenalty/CpdWrite.cpp",
+    "src/nopenalty/CpdWrite.cpp",         "src/nopenalty/UpdateGlue.cpp",
 };
 
 constexpr std::string_view kAlwaysMarker = "// always:";

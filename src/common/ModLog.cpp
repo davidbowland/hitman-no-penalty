@@ -40,12 +40,12 @@ std::string& PrefixSlot() {
     return s_Prefix;
 }
 
-// Folder of the module (DLL) that contains this function.
-std::filesystem::path ModuleDirectory() {
+// The module (DLL) that contains this function.
+std::filesystem::path ModuleFile() {
     HMODULE s_Module = nullptr;
 
     if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                            reinterpret_cast<LPCWSTR>(&ModuleDirectory), &s_Module)) {
+                            reinterpret_cast<LPCWSTR>(&ModuleFile), &s_Module)) {
         return {};
     }
 
@@ -55,7 +55,11 @@ std::filesystem::path ModuleDirectory() {
     if (s_Length == 0 || s_Length >= std::size(s_Path))
         return {};
 
-    return std::filesystem::path(s_Path).parent_path();
+    return std::filesystem::path(s_Path);
+}
+
+std::filesystem::path ModuleDirectory() {
+    return ModuleFile().parent_path();
 }
 
 // Renames an existing log to p_Previous, replacing an older one there.
@@ -109,6 +113,15 @@ void InitModLog(std::string_view p_BaseName) {
 std::filesystem::path ModDirectory() {
     try {
         return ModuleDirectory();
+    }
+    catch (...) {
+        return {};
+    }
+}
+
+std::filesystem::path ModFile() {
+    try {
+        return ModuleFile();
     }
     catch (...) {
         return {};
