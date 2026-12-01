@@ -57,7 +57,7 @@ The first three scripts download and verify the ZHMModSDK DevPkg into `third_par
 
 Extra arguments to `scripts/test.sh` go to the doctest runner, e.g. `scripts/test.sh -tc="exit guard*"`. `NP_SANITIZE=address,undefined scripts/test.sh` or `NP_SANITIZE=thread scripts/test.sh` runs the tests under those sanitizers. `scripts/build.sh` also embeds DWARF debug info in the DLL, for debugging under Proton with GDB; `NP_DWARF=OFF scripts/build.sh` leaves it out, as the release build does.
 
-The container gets two thirds of Docker's CPUs; set `DOCKER_CPUS` to change that. To run builds from several checkouts or worktrees one at a time, wrap them in `scripts/locked.sh`, e.g. `scripts/locked.sh scripts/build.sh`.
+The container gets two thirds of Docker's CPUs; set `DOCKER_CPUS` to change that. `scripts/build.sh`, `scripts/test.sh` and `scripts/format.sh` take a machine-wide lock, so builds from several checkouts or worktrees run one at a time. To hold it across several of them, wrap them in `scripts/locked.sh`, e.g. `scripts/locked.sh bash -c 'scripts/format.sh && scripts/build.sh'`.
 
 ### Deploying to a test machine
 

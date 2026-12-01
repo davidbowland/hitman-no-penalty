@@ -1,7 +1,12 @@
 # shellcheck shell=bash
 # Shared by build.sh, test.sh and format.sh, which source it from the repository root.
-# Fetches the DevPkg (unless the caller set NP_SKIP_DEVPKG=1), builds the
-# hitman-no-penalty-build image if needed, and defines docker_run.
+# Takes the Docker build lock (scripts/lib/lock.sh) until the caller exits, fetches the
+# DevPkg (unless the caller set NP_SKIP_DEVPKG=1), builds the hitman-no-penalty-build image
+# if needed, and defines docker_run.
+
+# shellcheck source=scripts/lib/lock.sh
+. scripts/lib/lock.sh
+take_docker_lock
 
 IMAGE="hitman-no-penalty-build"
 
