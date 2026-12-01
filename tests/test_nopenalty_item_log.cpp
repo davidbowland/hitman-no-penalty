@@ -93,8 +93,8 @@ TEST_CASE("item log: the server's lists are logged in full, with names once know
 
     const std::vector<std::string> lines = log.OnLoaded("server response #24", Cpd({kSieker, kLockpick}, {}));
     REQUIRE(lines.size() == 2);
-    CHECK(lines[0] == "tools: server response #24 holds TransientItems with 2: Sieker 1 (" + kSieker + "), " +
-                          kLockpick);
+    CHECK(lines[0] ==
+          "tools: server response #24 holds TransientItems with 2: Sieker 1 (" + kSieker + "), " + kLockpick);
     CHECK(lines[1] == "tools: server response #24 holds InventoryItems with 0: none");
 }
 
@@ -112,14 +112,14 @@ TEST_CASE("item log: a save logs what changed since the last known list") {
     // The next save compares with this one.
     const std::vector<std::string> next = log.OnSaved("CpdSet #500", Cpd({kLockpick}, {kTaser}));
     REQUIRE(next.size() == 2);
-    CHECK(next[0] == "tools: CpdSet #500 saved TransientItems with 1 (2 at CpdSet #410): removed " + kTaser +
-                         "; added none");
+    CHECK(next[0] ==
+          "tools: CpdSet #500 saved TransientItems with 1 (2 at CpdSet #410): removed " + kTaser + "; added none");
 }
 
 TEST_CASE("item log: a save with no earlier list is logged in full") {
     np::ItemLog log;
-    const std::vector<std::string> lines = log.OnSaved("CpdSet #7", R"({"Value":{"PersistentItems":[")" + kTaser +
-                                                                        R"("]}})");
+    const std::vector<std::string> lines =
+        log.OnSaved("CpdSet #7", R"({"Value":{"PersistentItems":[")" + kTaser + R"("]}})");
     REQUIRE(lines.size() == 1);
     CHECK(lines[0] == "tools: CpdSet #7 saved PersistentItems with 1: " + kTaser);
 
@@ -140,8 +140,8 @@ TEST_CASE("item log: the safehouse listing is logged once per scene, then only i
 
     const auto changed = log.OnSafehouseListed({kLockpick});
     REQUIRE(changed.has_value());
-    CHECK(*changed == "tools: safehouse \"Transient items\" now lists 1: removed Sieker 1 (" + kSieker +
-                          "); added none");
+    CHECK(*changed ==
+          "tools: safehouse \"Transient items\" now lists 1: removed Sieker 1 (" + kSieker + "); added none");
 
     // A new scene logs its first listing in full again.
     log.OnSceneLoad();

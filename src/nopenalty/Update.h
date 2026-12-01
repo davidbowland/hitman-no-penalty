@@ -1,0 +1,139 @@
+#pragma once
+
+// NoPenalty's updater, the parts that need no Windows: version numbers, the release manifest, what to tell the
+// player, and swapping the DLL file. UpdateGlue.cpp downloads and runs them.
+//
+// Each release publishes manifest.json beside NoPenalty.dll (scripts/package.sh). The mod reads the newest
+// release's manifest at start-up; when its version is newer, the player is told, and the DLL is downloaded,
+// checked against the manifest's size and SHA-256, and swapped in. Windows keeps a loaded DLL's file from being
+// overwritten but not from being renamed, so the running DLL is renamed to NoPenalty.dll.old and the new one
+// takes its name; the next start loads it and deletes the .old file.
+
+#include <cstdint>
+#include <compare>
+#include <filesystem>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+
+namespace np {
+
+struct Version {
+    uint32_t major = 0;
+    uint32_t minor = 0;
+    uint32_t patch = 0;
+
+    auto operator<=>(const Version&) const = default;
+};
+
+// "1.6.0", with an optional leading "v" and anything after the third number that doesn't start with a digit or
+// '.' ignored ("4.2.1-dev"). Empty unless it has three numbers below a million.
+std::optional<Version> ParseVersion(std::string_view p_Text);
+
+// "1.6.0".
+std::string VersionText(const Version& p_Version);
+
+// The largest DLL and manifest the updater downloads.
+inline constexpr uint64_t kMaxDllBytes = 64ull * 1024 * 1024;
+inline constexpr uint64_t kMaxManifestBytes = 64ull * 1024;
+
+// A release's manifest.json: {"version": "1.6.0", "min_sdk": "4.2.1", "sha256": "<64 hex digits>", "size": N},
+// where sha256 and size are NoPenalty.dll's. Other keys are ignored.
+struct UpdateManifest {
+    Version version;
+    Version minSdk;     // the oldest ZHMModSDK the DLL runs on
+    std::string sha256; // lower case
+    uint64_t size = 0;
+};
+
+// The manifest, or empty with the reason in p_Error. Takes a flat JSON object of strings and whole numbers.
+std::optional<UpdateManifest> ParseUpdateManifest(std::string_view p_Json, std::string* p_Error = nullptr);
+
+// What the newest release means for this install. p_Sdk is the running ZHMModSDK's version, empty when unknown
+// (then not checked).
+enum class UpdateOffer : uint8_t {
+    UpToDate, // the release is not newer
+    Available,
+    NeedsSdk, // newer, but it needs a newer ZHMModSDK
+};
+
+UpdateOffer DecideUpdate(const Version& p_Current, const UpdateManifest& p_Release,
+                         const std::optional<Version>& p_Sdk);
+
+// The digest as 64 lower-case hex digits.
+std::string HexDigest(std::span<const uint8_t> p_Digest);
+
+// The version the player last saw a notice for, from the last_version setting: p_Stored as read (empty when
+// the key is missing). A missing key means a new install, which has nothing to announce (p_Current), unless
+// the ini already had NoPenalty's settings (p_ExistingInstall): that is an install from before the updater, so
+// any version counts as newer. An unreadable value announces nothing.
+Version PreviousVersion(const std::optional<std::string_view>& p_Stored, bool p_ExistingInstall,
+                        const Version& p_Current);
+
+// Where the updater is. Off: Check for updates is off.
+enum class UpdateStatus : uint8_t {
+    Off,
+    Checking,
+    CheckFailed,
+    UpToDate,
+    Available,
+    NeedsSdk,
+    Downloading,
+    Installed, // the new DLL is in place; it runs from the next game start
+    InstallFailed,
+};
+
+// The one notice shown at the first safehouse visit of a game session.
+enum class UpdateNotice : uint8_t {
+    None,
+    Available, // a newer version is out
+    Installed, // installed this session: restart to use it
+    Updated,   // this is the first session on a newer version
+    Attention, // a newer ZHMModSDK is needed, or auto-update couldn't install: the settings window says why
+};
+
+// The notice for the first safehouse visit, or empty while the updater is still checking or downloading (asked
+// again later). p_JustUpdated: this session runs a newer version than the player last saw a notice for.
+std::optional<UpdateNotice> PickUpdateNotice(UpdateStatus p_Status, bool p_AutoUpdate, bool p_JustUpdated);
+
+// What the settings window's update section shows; Hidden: nothing.
+enum class UpdateSection : uint8_t {
+    Hidden,
+    Available,
+    Downloading,
+    Installed,
+    NeedsSdk,
+    Failed,
+    JustUpdated,
+};
+
+UpdateSection PickUpdateSection(UpdateStatus p_Status, bool p_JustUpdated);
+
+// p_Dll with ".old" or ".new" added ("NoPenalty.dll.old").
+std::filesystem::path UpdateOldPath(const std::filesystem::path& p_Dll);
+std::filesystem::path UpdateNewPath(const std::filesystem::path& p_Dll);
+
+struct InstallResult {
+    bool ok = false;
+    // When !ok: what failed, for the log and the settings window.
+    std::string error;
+    // When !ok: the original DLL was moved to its .old name and couldn't be moved back.
+    bool dllMissing = false;
+};
+
+// Puts p_Bytes in place of p_Dll: writes them to the .new file, renames p_Dll to the .old name (replacing an
+// older .old) and the .new file to p_Dll. Each rename is tried a few times. On failure the original is moved back
+// and the .new file deleted.
+InstallResult InstallUpdate(const std::filesystem::path& p_Dll, std::span<const uint8_t> p_Bytes);
+
+// Deletes the .old and .new files an earlier install left; returns how many were deleted. Errors are ignored:
+// the next start tries again.
+int RemoveUpdateLeftovers(const std::filesystem::path& p_Dll);
+
+// p_Path with its file name spelled as in its folder, when exactly one entry matches it ignoring case; otherwise
+// p_Path. Proton reports a loaded DLL's name in lower case ("nopenalty.dll"), and renaming to that name would
+// change the file's.
+std::filesystem::path OnDiskName(const std::filesystem::path& p_Path);
+
+} // namespace np

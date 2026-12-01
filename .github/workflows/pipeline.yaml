@@ -53,7 +53,8 @@ jobs:
         env:
           NP_DWARF: "OFF"
 
-      # The players' download: Retail/mods/NoPenalty.dll and install steps.
+      # The players' download (Retail/mods/NoPenalty.dll and install steps) and the updater's
+      # manifest.json.
       - name: Package for players
         run: scripts/package.sh
 
@@ -73,6 +74,13 @@ jobs:
         with:
           name: NoPenalty-package
           path: build/NoPenalty-*.zip
+          if-no-files-found: error
+
+      - name: Upload the update manifest
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: NoPenalty-manifest
+          path: build/manifest.json
           if-no-files-found: error
 
       - name: Upload NoPenalty.pdb
@@ -102,14 +110,16 @@ jobs:
           merge-multiple: true
 
       # The DLL reports the version it was built with, so the release uses that one. An
-      # existing tag fails the job rather than replacing a release.
+      # existing tag fails the job rather than replacing a release. The mod's updater reads
+      # manifest.json from the newest release and downloads its NoPenalty.dll.
       - name: Publish the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           version="$(scripts/version.sh)"
           gh release create "v${version}" --target "${GITHUB_SHA}" --title "NoPenalty ${version}" \
-            --generate-notes release/NoPenalty-*.zip release/NoPenalty.dll release/NoPenalty.pdb
+            --generate-notes release/NoPenalty-*.zip release/NoPenalty.dll release/NoPenalty.pdb \
+            release/manifest.json
 
       - name: Set git name and email
         env:

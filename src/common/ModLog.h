@@ -21,6 +21,9 @@ void InitModLog(std::string_view p_BaseName);
 // when it cannot be found.
 std::filesystem::path ModDirectory();
 
+// The mod's DLL itself (Retail/mods/NoPenalty.dll); empty when it cannot be found.
+std::filesystem::path ModFile();
+
 // The mod's file logger. Before InitModLog (or if the file could not be
 // opened) it has no sinks and drops messages. Write through Log, LogError and
 // LogTo, never directly (tests/test_log_gates.cpp checks).

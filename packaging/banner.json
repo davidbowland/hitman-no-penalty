@@ -4,7 +4,7 @@
   "shots": [
     { "file": "20261129151717_1.jpg", "crop": [60, 62, 700, 422], "note": "settings window" },
     { "file": "20261129141641_1.jpg", "crop": [20, 60, 660, 420], "note": "Restart in the pause menu" },
-    { "file": "20261129154642_1.jpg", "crop": [305, 64, 1265, 604], "note": "showdown reminder" },
-    { "file": "20261129163227_1.jpg", "crop": [160, 100, 1120, 640], "note": "hardcore switch in the safehouse" }
+    { "file": "20261129163227_1.jpg", "crop": [160, 100, 1120, 640], "note": "hardcore switch in the safehouse" },
+    { "file": "20261201112826_1.jpg", "crop": [560, 130, 1280, 535], "note": "update notice" }
   ]
 }
