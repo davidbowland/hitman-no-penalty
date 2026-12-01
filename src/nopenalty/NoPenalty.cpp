@@ -355,6 +355,7 @@ DEFINE_PLUGIN_DETOUR(NoPenalty, bool, ZEntitySceneContext_LoadScene, ZEntityScen
 
         m_MissionOrTeardown.store(s_IsMission);
         m_IsSafehouse.store(np::IsSafehouseScene(s_SceneView));
+        OnItemLogSceneLoad();
 
         for (size_t i = 0; i < np::kProgressProbeCount; ++i) {
             m_Probe.progressLastMs[i].store(0);
@@ -653,8 +654,10 @@ DEFINE_PLUGIN_DETOUR(NoPenalty, void, ZAchievementManagerSimple_OnEventSent, ZAc
         // Armed covers the switch to Live in the same scene start.
         const bool s_ClockWatched = m_Death.staleFailWatch.GetState() != np::StaleFailWatch::State::Off &&
                                     m_Death.staleFailWatch.GetState() != np::StaleFailWatch::State::Ended;
-        const bool s_NeedText = np::EventTextNeeded(s_Read.found ? std::string_view(s_Read.text) : std::string_view(),
-                                                    s_Logged, s_ClockWatched);
+        const std::string_view s_ReadName = s_Read.found ? std::string_view(s_Read.text) : std::string_view();
+        // The Tools topic reads the events that may name items (np::ItemNameEvent).
+        const bool s_ItemNames = np::LogTopicOn(np::LogTopic::Tools) && np::ItemNameEvent(s_ReadName);
+        const bool s_NeedText = np::EventTextNeeded(s_ReadName, s_Logged, s_ClockWatched) || s_ItemNames;
         ZString s_Json;
 
         if (s_NeedText)
@@ -702,6 +705,7 @@ DEFINE_PLUGIN_DETOUR(NoPenalty, void, ZAchievementManagerSimple_OnEventSent, ZAc
             UpdateFailedRecord(eventIndex, s_Text);
             CheckExitTools(eventIndex, s_Text);
             CheckRestoredTools(eventIndex, s_Text);
+            LogSavedItemLists(eventIndex, s_Text);
 
             const auto s_Outcome = m_Unalert.outcome.load();
             const np::Territory* s_Shown = np::TerritoryAt(m_Unalert.shown.load());
@@ -732,6 +736,9 @@ DEFINE_PLUGIN_DETOUR(NoPenalty, void, ZAchievementManagerSimple_OnEventSent, ZAc
             LogTo(np::LogTopic::GameEvents, "event sent #{} {}: {}", eventIndex, s_Name.empty() ? "<no name>" : s_Name,
                   np::SingleLine(s_Text, kMaxJsonChars));
         }
+
+        if (np::ItemNameEvent(s_Name))
+            LearnItemNames(s_Text);
 
         TrackRestartEvent(s_Name, s_Text);
         OnDeathEvent(eventIndex, s_Name);

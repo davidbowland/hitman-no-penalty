@@ -36,7 +36,7 @@ constexpr ImVec4 kPendingColor(1.00f, 0.75f, 0.20f, 1.00f);
 } // namespace
 
 // Rows are drawn in this order, so each heading's rows stay together.
-const std::array<NoPenalty::NpSetting, 12> NoPenalty::kNpSettings {{
+const std::array<NoPenalty::NpSetting, 13> NoPenalty::kNpSettings {{
     {"freelancer_straight_to_safehouse", "Main menu", "Freelancer goes straight to the safehouse",
      "Choosing Freelancer on the main menu takes you straight to the safehouse, without the Freelancer page (the "
      "planning screen shows for a moment and starts by itself). Freelancer under Game Modes still opens the "
@@ -81,7 +81,16 @@ const std::array<NoPenalty::NpSetting, 12> NoPenalty::kNpSettings {{
      "Aborting a Freelancer campaign at the safehouse no longer takes away your Freelancer tools or merces, so "
      "aborting is free. The campaign still ends, and you can start a new one.",
      true, true, 4, &NoPenalty::m_KeepOnAbort},
-    // The log switches: np::LogTopicKey's keys (NpLogTopics.h).
+    // The log switches: np::LogTopicKey's keys (NpLogTopics.h), in alphabetical order of label.
+    {"log_game_events", nullptr, "Log: level loads and game events",
+     "Writes level loads and the game signals, events, saves and menu pages No Penalty watches to the log file, "
+     "and how the main menu's Freelancer shortcut was set up, for troubleshooting. Most of the log's lines come "
+     "from this.",
+     false, true, 11, nullptr, np::LogTopic::GameEvents},
+    {"log_restart", nullptr, "Log: mission restarts",
+     "Writes what happens when you use the pause menu's Restart, the restart after a failed "
+     "hardcore prestige objective, or the restart when 47 dies to the log file, for troubleshooting.",
+     true, true, 10, nullptr, np::LogTopic::Restart},
     {"log_exit", nullptr, "Log: penalty-free exit",
      "Writes each step of the penalty-free exit to the log file, for troubleshooting: arming it, the penalties it "
      "stops, the protection on your next safehouse visit, the alert it clears and the tools it keeps.",
@@ -90,15 +99,11 @@ const std::array<NoPenalty::NpSetting, 12> NoPenalty::kNpSettings {{
      "Writes how the hardcore switch and Abort Campaign keep your tools and merces to the log file, for "
      "troubleshooting.",
      true, true, 9, nullptr, np::LogTopic::KeptItems},
-    {"log_restart", nullptr, "Log: mission restarts",
-     "Writes what happens when you use the pause menu's Restart, the restart after a failed "
-     "hardcore prestige objective, or the restart when 47 dies to the log file, for troubleshooting.",
-     true, true, 10, nullptr, np::LogTopic::Restart},
-    {"log_game_events", nullptr, "Log: level loads and game events",
-     "Writes level loads and the game signals, events, saves and menu pages No Penalty watches to the log file, "
-     "and how the main menu's Freelancer shortcut was set up, for troubleshooting. Most of the log's lines come "
-     "from this.",
-     false, true, 11, nullptr, np::LogTopic::GameEvents},
+    {"log_tools", nullptr, "Log: your Freelancer tools",
+     "Writes your Freelancer tool lists to the log file, for troubleshooting missing tools: as the server hands "
+     "them to the game at start, what each save adds or removes, and what the safehouse holds. Tools are named "
+     "once the game has named them in this session.",
+     false, true, 12, nullptr, np::LogTopic::Tools},
 }};
 
 void NoPenalty::OnDrawMenu() {

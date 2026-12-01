@@ -16,6 +16,7 @@ set(SOURCES
     "${REPO_ROOT}/src/nopenalty/SafehouseArrival.cpp"
     "${REPO_ROOT}/src/nopenalty/Territory.cpp"
     "${REPO_ROOT}/src/nopenalty/Tools.cpp"
+    "${REPO_ROOT}/src/nopenalty/ItemLog.cpp"
     "${REPO_ROOT}/src/nopenalty/PauseRestart.cpp"
     "${REPO_ROOT}/src/nopenalty/QuickStart.cpp"
     "${REPO_ROOT}/src/nopenalty/Inflate.cpp"

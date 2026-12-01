@@ -110,7 +110,7 @@ private:
         std::atomic<bool> NoPenalty::* value = nullptr; // what it sets (none for log ones)
         std::optional<np::LogTopic> topic {};           // a log switch's topic
     };
-    static const std::array<NpSetting, 12> kNpSettings;
+    static const std::array<NpSetting, 13> kNpSettings;
 
     bool LoadBool(std::string_view p_Key, bool p_Default);
 
@@ -176,6 +176,12 @@ private:
     void LogDroppedIncrements(uint32_t p_Count, std::string_view p_Why);
     void RunRequestedUnalert();
     void OnToolsPin(bool p_Output, uint32_t p_PinId, const ZObjectRef& p_Data);
+    // The tool-list log (ToolsGlue.cpp, the Tools topic).
+    void LogServerItemLists(uint64_t p_Response, std::string_view p_Text);
+    void LogSavedItemLists(uint32_t p_EventIndex, std::string_view p_CpdSet);
+    void LearnItemNames(std::string_view p_Json);
+    void OnSafehouseToolsPin(uint32_t p_PinId, const ZObjectRef& p_Data);
+    void OnItemLogSceneLoad();
     void CheckExitTools(uint32_t p_EventIndex, std::string_view p_CpdSet);
     void CheckRestoredTools(uint32_t p_EventIndex, std::string_view p_CpdSet);
     void RestoreTools();
@@ -241,6 +247,7 @@ private:
     npglue::DeathRestartState m_Death;
     npglue::UnalertState m_Unalert;
     npglue::ToolsState m_Tools;
+    npglue::ItemLogState m_ItemLog;
     npglue::ProbeCounters m_Probe;
     npglue::KeepPlayableState m_KeepPlayable;
     npglue::ExitTracking m_Exit;

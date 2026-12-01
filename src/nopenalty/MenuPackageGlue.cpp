@@ -537,7 +537,7 @@ void NoPenalty::LogDashboardJsonResource() {
 DEFINE_PLUGIN_DETOUR(NoPenalty, void, ZHttpResultDynamicObject_OnBufferReady, ZHttpResultDynamicObject* th) {
     (void)p_Hook; // declared by DEFINE_PLUGIN_DETOUR
     GuardedHook("http hook", [&] {
-        if (th && (m_PauseRestart || m_QuickStart))
+        if (th && (m_PauseRestart || m_QuickStart || np::LogTopicOn(np::LogTopic::Tools)))
             ScanHttpResponse(th);
     });
 
@@ -546,17 +546,25 @@ DEFINE_PLUGIN_DETOUR(NoPenalty, void, ZHttpResultDynamicObject_OnBufferReady, ZH
 
 // Log only: whether a server response lists the menu files in its blob diff
 // (the game then fetches them from the server instead of using the local
-// ones), holds restart.json itself, or mentions a server-sent package. Bodies
-// are never logged, except restart.json's own content. Skipped unless the
-// Restart or GameEvents topic is on.
+// ones), holds restart.json itself, or mentions a server-sent package
+// (Show Restart or the Freelancer shortcut on, with the Restart or GameEvents
+// topic), and the Freelancer item lists it holds (the Tools topic). Bodies
+// are never logged, except restart.json's own content and those item lists.
 void NoPenalty::ScanHttpResponse(ZHttpResultDynamicObject* p_Result) {
-    if (!np::LogTopicOn(np::LogTopic::Restart) && !np::LogTopicOn(np::LogTopic::GameEvents))
+    const bool s_MenuScan = (m_PauseRestart || m_QuickStart) &&
+                            (np::LogTopicOn(np::LogTopic::Restart) || np::LogTopicOn(np::LogTopic::GameEvents));
+    const bool s_ToolScan = np::LogTopicOn(np::LogTopic::Tools);
+
+    if (!s_MenuScan && !s_ToolScan)
         return;
 
     const uint64_t s_Response = m_HttpResponses.fetch_add(1) + 1;
     // One http line within the session cap (the restart.json findings below
     // are not capped; like every line here, they need the Restart topic on).
     const auto s_LogHttp = [&](const std::string& p_Line) {
+        if (!s_MenuScan)
+            return;
+
         const uint64_t s_Line = m_HttpLines.fetch_add(1) + 1;
 
         if (s_Line < kMaxHttpLines)
@@ -610,6 +618,12 @@ void NoPenalty::ScanHttpResponse(ZHttpResultDynamicObject* p_Result) {
     else {
         s_Text.assign(s_Bytes.begin(), s_Bytes.end());
     }
+
+    if (s_ToolScan)
+        LogServerItemLists(s_Response, s_Text);
+
+    if (!s_MenuScan)
+        return;
 
     const np::MenuScan s_Scan = np::ScanMenuText(s_Text);
     const bool s_Relevant =
