@@ -52,9 +52,10 @@ DEFINE_PLUGIN_DETOUR(NoPenalty, bool, SignalInputPin, ZEntityRef entity, uint32_
 }
 
 // Pin hook, any thread; every pin signal in the game. Nothing is allocated or
-// logged before the exit-pin id check and the watched check (every blocked
-// entity is watched). Returns whether to block the signal (output pins only),
-// decided before anything is recorded or logged.
+// logged for a pin that passes none of the cheap id checks: the exit pins, a
+// few unwatched entities (the tools' list, the prestige pins, the payout HUD),
+// then the watched check. Returns whether to block the signal (output pins
+// only), decided before anything is recorded or logged.
 bool NoPenalty::OnPin(bool p_Output, const ZEntityRef& p_Entity, uint32_t p_PinId, const ZObjectRef& p_Data) {
     if (const auto s_Exit = np::ExitPinIndex(p_PinId))
         LogExitPin(p_Output, p_Entity, p_PinId, *s_Exit);

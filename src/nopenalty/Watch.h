@@ -1,7 +1,5 @@
 #pragma once
 
-#include "EntityIds.h"
-
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -66,8 +64,6 @@ std::span<const MissionFlag> MissionFlagEntities();
 // Position of the id in WatchedEntities(), or empty when it is not watched.
 std::optional<size_t> WatchedIndex(uint64_t p_Id);
 
-bool IsWatchedEntity(uint64_t p_Id);
-
 // Short name of a watched brick, or empty for any other brick.
 std::string_view BrickLabel(uint64_t p_RuntimeResourceId);
 
@@ -76,9 +72,6 @@ struct PinNameEntry {
     uint32_t id;
     std::string_view name;
 };
-
-// The embedded pin-name candidates.
-std::span<const PinNameEntry> PinNames();
 
 // The candidate name for a pin id, or empty when it is not in the table.
 std::string_view PinName(uint32_t p_PinId);

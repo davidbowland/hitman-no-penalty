@@ -258,20 +258,12 @@ std::optional<size_t> WatchedIndex(uint64_t p_Id) {
     return static_cast<size_t>(s_It - kWatched.begin());
 }
 
-bool IsWatchedEntity(uint64_t p_Id) {
-    return std::ranges::binary_search(kWatched, p_Id, {}, &WatchedEntity::id);
-}
-
 std::string_view BrickLabel(uint64_t p_RuntimeResourceId) {
     switch (p_RuntimeResourceId) {
         case kSafehouseBrick: return "snug/mission_vanilla.brick";
         case kSetupBrick: return "evergreen_setup.brick";
         default: return {};
     }
-}
-
-std::span<const PinNameEntry> PinNames() {
-    return kPinNames;
 }
 
 std::string_view PinName(uint32_t p_PinId) {

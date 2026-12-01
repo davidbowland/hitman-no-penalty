@@ -1,6 +1,7 @@
 #include "doctest.h"
 
 #include "Debounce.h"
+#include "EntityIds.h"
 #include "Watch.h"
 
 #include <Glacier/Hash.h>
@@ -68,9 +69,9 @@ TEST_CASE("watch: every listed entity is watched, and its neighbors are not") {
 
     for (const uint64_t id : ids) {
         CAPTURE(id);
-        CHECK(np::IsWatchedEntity(id));
-        CHECK_FALSE(np::IsWatchedEntity(id - 1));
-        CHECK_FALSE(np::IsWatchedEntity(id + 1));
+        CHECK(np::WatchedIndex(id).has_value());
+        CHECK_FALSE(np::WatchedIndex(id - 1).has_value());
+        CHECK_FALSE(np::WatchedIndex(id + 1).has_value());
 
         const auto index = np::WatchedIndex(id);
         REQUIRE(index.has_value());
@@ -78,8 +79,8 @@ TEST_CASE("watch: every listed entity is watched, and its neighbors are not") {
         CHECK_FALSE(np::WatchedEntities()[*index].role.empty());
     }
 
-    CHECK_FALSE(np::IsWatchedEntity(0));
-    CHECK_FALSE(np::IsWatchedEntity(UINT64_MAX));
+    CHECK_FALSE(np::WatchedIndex(0).has_value());
+    CHECK_FALSE(np::WatchedIndex(UINT64_MAX).has_value());
     CHECK_FALSE(np::WatchedIndex(0).has_value());
 }
 
@@ -148,7 +149,7 @@ TEST_CASE("watch: the progress probe reads four watched evergreen_setup entities
         CHECK(np::ProgressProbeEntities()[i].id == expected[i]);
         CHECK_FALSE(np::ProgressProbeEntities()[i].name.empty());
         CHECK(np::ProgressProbeIndex(expected[i]) == i);
-        CHECK(np::IsWatchedEntity(expected[i]));
+        CHECK(np::WatchedIndex(expected[i]).has_value());
         CHECK_FALSE(np::WatchedEntities()[*np::WatchedIndex(expected[i])].IsCountOnly());
     }
 
@@ -188,7 +189,7 @@ TEST_CASE("watch: the mission flag entities are watched, Mission_Failed first") 
         CAPTURE(i);
         CHECK(np::MissionFlagEntities()[i].id == expected[i]);
         CHECK_FALSE(np::MissionFlagEntities()[i].name.empty());
-        CHECK(np::IsWatchedEntity(expected[i]));
+        CHECK(np::WatchedIndex(expected[i]).has_value());
     }
 
     CHECK(np::MissionFlagEntities()[0].name == "Mission_Failed");
@@ -221,24 +222,13 @@ TEST_CASE("pin names: known ids have names") {
     CHECK(np::PinName(310671713) == "PollTrue");
 }
 
-TEST_CASE("pin names: every table entry is its name's CRC32, once") {
-    std::set<uint32_t> seen;
-
-    CHECK(np::PinNames().size() == 50);
-
+TEST_CASE("pin names: the un-alert's pins have names") {
     // The picks' outputs, the SetAlerted helpers' pins and the CPD bool's
     // inputs the un-alert may use.
     for (const std::string_view name :
          {"Out01", "Out02", "Poll", "SetAlerted", "Not_AANP", "IsFailed", "SetFalse", "SetTrue", "WriteBool"}) {
         CAPTURE(name);
         CHECK(np::PinName(Crc(name)) == name);
-    }
-
-    for (const auto& entry : np::PinNames()) {
-        CAPTURE(entry.name);
-        CHECK(entry.id == Crc(entry.name));
-        CHECK(np::PinName(entry.id) == entry.name);
-        CHECK(seen.insert(entry.id).second);
     }
 }
 

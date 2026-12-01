@@ -353,9 +353,6 @@ DEFINE_PLUGIN_DETOUR(NoPenalty, bool, ZEntitySceneContext_LoadScene, ZEntityScen
                 m_Death.haveKept = false;
             }
 
-            if (!m_Tools.repoIdType.load(std::memory_order_relaxed) && Globals::TypeRegistry && *Globals::TypeRegistry)
-                m_Tools.repoIdType.store((*Globals::TypeRegistry)->GetTypeID(ZString("ZRepositoryID")));
-
             std::lock_guard s_Lock(m_Tools.mutex);
             m_Tools.list.OnMissionLoad();
         }

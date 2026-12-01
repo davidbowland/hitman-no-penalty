@@ -107,7 +107,7 @@ bool NoPenalty::OnAbortSignal(np::ToggleSignal p_Signal) {
     return s_Decision.block;
 }
 
-// Frame update: drops toggle and abort blocks past their window.
+// Frame update and overlay draw (CheckExitGuardTimers): drops toggle and abort blocks past their window.
 void NoPenalty::CheckToggleGuardTimers() {
     const int64_t s_Now = SteadyNowMs();
 

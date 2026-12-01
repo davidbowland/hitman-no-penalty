@@ -274,7 +274,7 @@ TEST_CASE("death restart: the scene clear writes the kept values back") {
     };
 
     // No death restart, not sent, nothing kept, or the setting off: nothing.
-    CHECK_FALSE(with([](auto& i) { i.deathRestartRequested = false; })); // the mod's own restart (death or prestige)
+    CHECK_FALSE(with([](auto& i) { i.deathRestartRequested = false; })); // the mod's prestige restart
     CHECK_FALSE(with([](auto& i) { i.restartSent = false; }));           // decided, but RestartLevel was not sent
     CHECK_FALSE(with([](auto& i) { i.haveKept = false; }));
     CHECK_FALSE(with([](auto& i) { i.enabled = false; }));

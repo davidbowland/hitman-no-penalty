@@ -100,11 +100,6 @@ bool ExitGuard::Arm(int64_t p_NowMs, bool p_ForRestart) {
     return true;
 }
 
-bool ExitGuard::ArmedForRestart() const {
-    std::lock_guard s_Lock(m_Mutex);
-    return m_ArmForRestart;
-}
-
 bool ExitGuard::ForRestart() const {
     std::lock_guard s_Lock(m_Mutex);
     return m_ForRestart;

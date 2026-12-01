@@ -13,7 +13,7 @@ constexpr uint32_t PinId(std::string_view p_Name) {
     return Hash::Crc32(p_Name.data(), p_Name.size());
 }
 
-// The pins used in more than one file.
+// Pin ids the mod uses by name.
 inline constexpr uint32_t kOutPin = PinId("Out");
 inline constexpr uint32_t kOnTruePin = PinId("OnTrue");
 inline constexpr uint32_t kOnFalsePin = PinId("OnFalse");

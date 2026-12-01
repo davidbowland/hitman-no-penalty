@@ -1,4 +1,4 @@
-// The tools safety net.
+// The tools safety net, and the tool-list log.
 #include "NoPenalty.h"
 
 #include "CpdWrite.h"
@@ -217,7 +217,8 @@ void NoPenalty::CheckRestoredTools(uint32_t p_EventIndex, std::string_view p_Cpd
     SyncPendingTools(fmt::format("CpdSet #{} saved the tools pushed back", p_EventIndex));
 }
 
-// Game thread, every frame. In the protected safehouse visit, kUnalertDelayMs
+// Game thread, every frame. In the protected safehouse visit (or, for tools
+// from the pending-tools file, the first safehouse visit), kUnalertDelayMs
 // after the first call there, pushes the queued tools back onto "Transient
 // items" with PushRepositoryId; the next CpdSet should carry them.
 void NoPenalty::RestoreTools() {
@@ -372,7 +373,7 @@ void NoPenalty::SyncPendingTools(std::string_view p_Why, bool p_Retry) {
     });
 }
 
-// At init, before the hooks: queues the tools a pending-tools file left by an
+// At init, before the scene hooks: queues the tools a pending-tools file left by an
 // earlier run holds, however old, for the first safehouse visit. An
 // unreadable or empty file is deleted and ignored.
 void NoPenalty::RestorePendingTools() {

@@ -48,16 +48,8 @@ bool IsVanillaDashboard(std::string_view p_Text) {
     return p_Text.size() == kVanillaDashboardSize && Fnv1a64(p_Text) == kVanillaDashboardFnv;
 }
 
-std::string_view FreelancerTileAccept() {
-    return kTileAccept;
-}
-
 std::string_view SafehouseStartAccept() {
     return kSafehouseAccept;
-}
-
-std::string_view EarlierSafehouseStartAccept() {
-    return kEarlierSafehouseAccept;
 }
 
 std::optional<std::string> PatchDashboardJson(std::string_view p_Text) {

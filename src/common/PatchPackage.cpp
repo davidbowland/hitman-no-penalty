@@ -49,7 +49,7 @@ bool ReadExact(std::istream& p_In, uint8_t* p_Out, size_t p_Size) {
 // Reads everything ScanRpkg needs; *p_Index gets the raw index (20 bytes per
 // resource), *p_Deletions the deletion list.
 bool ReadHeaderAndIndex(std::istream& p_In, bool p_IsPatch, RpkgScan& p_Scan, std::vector<uint8_t>* p_Index,
-                        std::vector<uint64_t>* p_Deletions, bool* p_Version1) {
+                        std::vector<uint64_t>* p_Deletions) {
     std::array<uint8_t, 4> s_Magic {};
 
     if (!ReadExact(p_In, s_Magic.data(), s_Magic.size())) {
@@ -66,13 +66,8 @@ bool ReadHeaderAndIndex(std::istream& p_In, bool p_IsPatch, RpkgScan& p_Scan, st
             p_Scan.error = "file shorter than its header";
             return false;
         }
-
-        *p_Version1 = false;
     }
-    else if (std::memcmp(s_Magic.data(), "GKPR", 4) == 0) {
-        *p_Version1 = true;
-    }
-    else {
+    else if (std::memcmp(s_Magic.data(), "GKPR", 4) != 0) {
         p_Scan.error = "not a resource package (bad magic)";
         return false;
     }
@@ -620,9 +615,8 @@ RpkgScan ScanRpkg(std::istream& p_In, bool p_IsPatch, uint64_t p_Hash) {
     RpkgScan s_Scan;
     std::vector<uint8_t> s_Index;
     std::vector<uint64_t> s_Deletions;
-    bool s_Version1 = false;
 
-    if (!ReadHeaderAndIndex(p_In, p_IsPatch, s_Scan, &s_Index, &s_Deletions, &s_Version1))
+    if (!ReadHeaderAndIndex(p_In, p_IsPatch, s_Scan, &s_Index, &s_Deletions))
         return s_Scan;
 
     s_Scan.ok = true;

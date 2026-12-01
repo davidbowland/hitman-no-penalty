@@ -99,9 +99,9 @@ private:
                           IPackageManager::EPartitionType type, int32_t patchLevel);
     DECLARE_PLUGIN_DETOUR(NoPenalty, void, ZHttpResultDynamicObject_OnBufferReady, ZHttpResultDynamicObject* th);
 
-    // One [settings] key. kNpSettings (NoPenaltyUi.cpp) is the single list: Init reads them in `read` order and
-    // the overlay's Settings and Logs sections show them. A live setting applies at once, the others at the next
-    // game start. Log switches (`topic` set) only gate what is written to the log file.
+    // One [settings] key. kNpSettings (NoPenaltyUi.cpp) is the single list: Init reads them in `read` order within
+    // each of its passes and the overlay's Settings and Logs sections show them. A live setting applies at once,
+    // the others at the next game start. Log switches (`topic` set) only gate what is written to the log file.
     struct NpSetting {
         std::string_view key;
         const char* group; // The Settings section's heading above it; log ones have none.

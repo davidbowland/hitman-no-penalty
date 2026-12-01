@@ -131,7 +131,7 @@ std::vector<int> PatchesUnlockedByRaise(std::span<const int> p_Numbers, int p_Or
 // MaxPatchLevel mod is enabled.
 bool IniHasSection(std::string_view p_Ini, std::string_view p_Section);
 
-// p_Package (a mounted package's name, e.g. "../runtime//chunk26patch290.rpkg")
+// p_Package (a mounted package's name, e.g. "../runtime//chunk0patch290.rpkg")
 // ends with p_FileName, any case.
 bool PackageNameEndsWith(std::string_view p_Package, std::string_view p_FileName);
 

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "EntityIds.h"
 #include "PauseRestart.h"
 
 #include <array>
@@ -37,20 +38,13 @@ uint64_t Fnv1a64(std::string_view p_Data);
 // p_Text is the game's dashboard.json the mod was built against.
 bool IsVanillaDashboard(std::string_view p_Text);
 
-// The Freelancer tile's vanilla action: open the Freelancer page.
-std::string_view FreelancerTileAccept();
-
 // What the mod puts in its place: open the safehouse contract's planning page
 // and press its Play as soon as it opens, as the game's own auto-start does.
 // The planning page sets up the entrance and loadout; a bare start-contract
 // keeps the previous contract's.
 std::string_view SafehouseStartAccept();
 
-// An earlier version's action (start-contract by id). Recognized only so a
-// package written by that version counts as the mod's and is replaced.
-std::string_view EarlierSafehouseStartAccept();
-
-// p_Text with each FreelancerTileAccept() replaced by SafehouseStartAccept(),
+// p_Text with each Freelancer tile action (open the Freelancer page) replaced by SafehouseStartAccept(),
 // or empty unless it holds exactly kFreelancerTiles of them and none of the
 // replacement. Pure text edit; the caller checks IsVanillaDashboard first.
 std::optional<std::string> PatchDashboardJson(std::string_view p_Text);
@@ -73,7 +67,7 @@ inline constexpr std::array<uint64_t, 2> kOwnMenuHashes = {kRestartJsonHash, kDa
 
 // p_File is NoPenalty's package, any version: a version-1 patch package with no
 // deletions holding only restart.json (with FreelancerRestartClause()) and/or
-// dashboard.json (with SafehouseStartAccept() or EarlierSafehouseStartAccept()),
+// dashboard.json (with SafehouseStartAccept() or an earlier version's start-contract-by-id action),
 // each of type JSON.
 bool IsOwnMenuRpkg(std::span<const uint8_t> p_File);
 

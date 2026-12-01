@@ -190,10 +190,9 @@ const std::array<NoPenalty::NpSetting, 15> NoPenalty::kNpSettings {{
      "aborting is free. The campaign still ends, and you can start a new one.",
      true, true, 4, &NoPenalty::m_KeepOnAbort},
     {"check_for_updates", "Updates", "Check for updates",
-     "Each time the game starts (and when you turn this on), NoPenalty asks GitHub whether a newer version is out. If "
-     "one is, it tells you on "
-     "your first safehouse visit and at the top of this window, where you can install it. Nothing is downloaded "
-     "unless you choose to update or turn on \"Install updates automatically\".",
+     "Each time the game starts (and when you turn this on), NoPenalty asks GitHub whether a newer version is out. "
+     "If one is, it tells you on your first safehouse visit and at the top of this window, where you can install "
+     "it. Nothing is downloaded unless you choose to update or turn on \"Install updates automatically\".",
      true, true, 13, &NoPenalty::m_CheckForUpdates},
     {"auto_update", "Updates", "Install updates automatically",
      "When the game starts and a newer version is out, NoPenalty downloads and installs it. The new version runs "

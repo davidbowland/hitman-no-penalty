@@ -128,7 +128,7 @@ TEST_CASE("block table: a pick counts the failure once per pick event") {
 // follows it.
 TEST_CASE("block table: the increment pin and its swapped output id") {
     CHECK(np::kIncCampaignTotalFailed == 0x72d85a96b026a94e);
-    CHECK(np::IsWatchedEntity(np::kIncCampaignTotalFailed));
+    CHECK(np::WatchedIndex(np::kIncCampaignTotalFailed).has_value());
     CHECK(np::kIncrementPin == Crc("Increment"));
     CHECK(np::PinName(np::kIncrementPin) == "Increment");
     CHECK(np::SwapPinHalves(np::kIncrementPin) == 0xC4EDD779u);
@@ -217,7 +217,7 @@ TEST_CASE("block table: other pins and entities are not blocked") {
 TEST_CASE("block table: every blocked entity is watched") {
     for (const uint64_t id : {kGate, kPipe, kClearInventory, kFailureReceiver, kClearTransient, kPickOnce, kPickTwice,
                               kAlertSwitch, kCheckCampaignFail})
-        CHECK(np::IsWatchedEntity(id));
+        CHECK(np::WatchedIndex(id).has_value());
 }
 
 // The protected safehouse arrival: Diana's failure lines and the infirmary.
@@ -244,13 +244,13 @@ TEST_CASE("arrival: each blocked check and pin maps to its arrival block") {
         CHECK(np::ArrivalBlockOf(id, Crc("Poll")) == ArrivalBlock::None);
         // Kept apart from the safehouse bits' pairs.
         CHECK(np::BlockedPair(id, Crc("PollTrue")) == BlockPair::None);
-        CHECK(np::IsWatchedEntity(id));
+        CHECK(np::WatchedIndex(id).has_value());
     }
 
     CHECK(np::ArrivalBlockOf(kSnugLostHot, Crc("PollTrue")) == ArrivalBlock::None);
     CHECK(np::ArrivalBlockOf(kCheckCampaignFail, Crc("OnTrue")) == ArrivalBlock::None);
     CHECK(np::ArrivalBlockOf(0, 0) == ArrivalBlock::None);
-    CHECK(np::IsWatchedEntity(kSnugLostHot));
+    CHECK(np::WatchedIndex(kSnugLostHot).has_value());
 }
 
 TEST_CASE("arrival: blocks only in the protected safehouse") {
@@ -556,7 +556,7 @@ TEST_CASE("exit guard: unload disarms and clears the safehouse bits") {
     CHECK(blockingResult.safehouseCleared);
     CHECK_FALSE(blocking.AnySafehousePending());
 
-    // During the safehouse visit, after one of the two checks blocked.
+    // During the safehouse visit, after the campaign check blocked.
     ExitGuard visiting;
     ExitAfterBlock(visiting);
     SafehouseSignal(visiting, BlockPair::SafehouseCampaign);
@@ -1018,7 +1018,7 @@ TEST_CASE("safehouse: the bits are cleared when another scene plays") {
     CHECK_FALSE(SafehouseSignal(visited, BlockPair::SafehousePick).block);
 }
 
-// A safehouse scene clear ends the safehouse visit: both bits go.
+// A safehouse scene clear ends the safehouse visit: all bits go.
 TEST_CASE("safehouse: its scene clear clears the bits") {
     ExitGuard guard;
     ExitAfterBlock(guard);
@@ -1063,7 +1063,7 @@ TEST_CASE("safehouse: the bits are not set without a block") {
     CHECK_FALSE(SafehouseSignal(guard, BlockPair::SafehouseCampaign).block);
 }
 
-// A new exit's first block sets both bits again and starts a new visit.
+// A new exit's first block sets all bits again and starts a new visit.
 TEST_CASE("safehouse: the next exit sets the bits again") {
     ExitGuard guard;
     ExitAfterBlock(guard);
@@ -1550,7 +1550,6 @@ TEST_CASE("death restart: keeps the protection through the restarted mission") {
     guard.SetMissionTerritory(SicboIndex());
 
     CHECK(guard.Arm(0, true));
-    CHECK(guard.ArmedForRestart());
     CHECK_FALSE(guard.ForRestart()); // set at the first block
     CHECK(MissionSignal(guard).firstBlock);
     CHECK(guard.ForRestart());
@@ -1767,7 +1766,6 @@ TEST_CASE("death restart: the mark does not leak into a player's exit") {
     // In the restarted mission the player arms the exit: a normal exit again.
     guard.SetMissionTerritory(SicboIndex());
     CHECK(guard.Arm(0));
-    CHECK_FALSE(guard.ArmedForRestart());
     CHECK(MissionSignal(guard).firstBlock);
     CHECK_FALSE(guard.ForRestart());
     CHECK(guard.KeepPlayable()); // a player's exit from a regular mission is kept playable too

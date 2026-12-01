@@ -44,11 +44,11 @@ TEST_CASE("hardcore toggle: the pins the guard reacts to") {
 }
 
 TEST_CASE("hardcore toggle: every blocked entity is watched") {
-    CHECK(np::IsWatchedEntity(np::kHardcoreToggle));
-    CHECK(np::IsWatchedEntity(np::kCampaignAborter));
-    CHECK(np::IsWatchedEntity(np::kAbortItemsTimer));
-    CHECK(np::IsWatchedEntity(np::kAbortMoneyPipe));
-    CHECK_FALSE(np::IsWatchedEntity(0x1c0f66e39d1a544b));
+    CHECK(np::WatchedIndex(np::kHardcoreToggle).has_value());
+    CHECK(np::WatchedIndex(np::kCampaignAborter).has_value());
+    CHECK(np::WatchedIndex(np::kAbortItemsTimer).has_value());
+    CHECK(np::WatchedIndex(np::kAbortMoneyPipe).has_value());
+    CHECK_FALSE(np::WatchedIndex(0x1c0f66e39d1a544b).has_value());
 }
 
 TEST_CASE("hardcore toggle: a kept abort keeps tools and merces") {

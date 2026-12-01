@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds banner/<title>-banner.jpg, the image for the README and the mod page: four
 screenshots from banner/shots/ in a 2x2 grid with the title and tagline in a box at the
-centre. banner/shots/ is gitignored; copy the screenshots there yourself. The banner is
+center. banner/shots/ is gitignored; copy the screenshots there yourself. The banner is
 committed.
 
 Usage: scripts/banner.py   (run from anywhere; paths are relative to the repository)
@@ -9,7 +9,7 @@ Usage: scripts/banner.py   (run from anywhere; paths are relative to the reposit
 packaging/banner.json holds title, tagline, and shots, a list of four {file, crop} in
 grid order (top-left, top-right, bottom-left, bottom-right). file is a name in
 banner/shots/; crop is [left, top, right, bottom] in screenshot pixels and should be
-close to 16:9. The title box covers each tile's corner nearest the centre, so crop so
+close to 16:9. The title box covers each tile's corner nearest the center, so crop so
 that nothing important sits there.
 """
 
@@ -81,14 +81,14 @@ def compose(config, shots_dir):
     inner = BOX_W - 120
     title = fit_text(draw, config["title"], inner, 128, "heavy")
     tagline = fit_text(draw, config["tagline"], inner, 44, "demi")
-    # Centre the visible ink of both lines as one block, measured from each baseline, so
+    # Center the visible ink of both lines as one block, measured from each baseline, so
     # the padding above the title matches the padding below the tagline.
     gap = 26
     _, t_top, _, t_bottom = draw.textbbox((0, 0), config["title"], font=title, anchor="ms")
     _, g_top, _, g_bottom = draw.textbbox((0, 0), config["tagline"], font=tagline,
                                           anchor="ms")
     block = (t_bottom - t_top) + gap + (g_bottom - g_top)
-    cx = (box[0] + 12 + box[2]) // 2  # centre of the box right of the red bar
+    cx = (box[0] + 12 + box[2]) // 2  # center of the box right of the red bar
     top = (box[1] + box[3] - block) // 2
     title_base = top - t_top
     tagline_base = title_base + t_bottom + gap - g_top

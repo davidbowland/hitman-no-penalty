@@ -31,7 +31,7 @@ set(SOURCES
 )
 
 add_executable(np_tests ${SOURCES} ${TEST_SOURCES})
-# The ExitGuard race tests use std::thread.
+# The ExitGuard race tests and a ScreenNotice test use std::thread.
 find_package(Threads REQUIRED)
 target_link_libraries(np_tests PRIVATE Threads::Threads)
 

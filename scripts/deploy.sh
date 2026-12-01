@@ -31,9 +31,8 @@ if ! ssh -- "${DECK_HOST}" "test -f $(printf '%q' "${RETAIL}/HITMAN3.exe")"; the
     exit 1
 fi
 
-# Deletes the updater's .old/.new files and any other spelling of the DLL (an older updater wrote
-# nopenalty.dll under Proton). Wine matches names ignoring case, so a second spelling beside the
-# deployed DLL could load instead.
+# Deletes the updater's .old/.new files and any other spelling of the DLL. Wine matches names
+# ignoring case, so a second spelling beside the deployed DLL could load instead.
 ssh -- "${DECK_HOST}" "mkdir -p $(printf '%q' "${RETAIL}/mods") && find $(printf '%q' "${RETAIL}/mods") -maxdepth 1 -type f \
     \\( -iname NoPenalty.dll -o -iname NoPenalty.dll.old -o -iname NoPenalty.dll.new \\) \
     ! -name NoPenalty.dll -print -delete" | sed 's|.*/|Deleted |'

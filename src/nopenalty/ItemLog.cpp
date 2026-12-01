@@ -36,7 +36,7 @@ std::vector<ItemList> ItemLists(std::string_view p_Json) {
         if (s_Start == 0 || p_Json[s_Start - 1] != '"')
             continue;
 
-        // The key with its quote, so JsonStringArray reads this array (its first occurrence from here on).
+        // Read from the key's opening quote, so JsonStringArray reads this array (its first occurrence from here on).
         const std::string_view s_Key = p_Json.substr(s_Start, s_At + 5 - s_Start);
 
         if (std::find(s_SaveKeys.begin(), s_SaveKeys.end(), s_Key) == s_SaveKeys.end())

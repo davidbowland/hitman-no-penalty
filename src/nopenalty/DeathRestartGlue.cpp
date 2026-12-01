@@ -195,7 +195,10 @@ void NoPenalty::CheckDeathCpdSet(uint32_t p_EventIndex, std::string_view p_CpdSe
           "death restart: CpdSet #{} after 47 died (event #{}): {}; merces, gear and campaign "
           "keys: {}; save protected: {}",
           p_EventIndex, m_Death.restartEvent.load(),
-          s_Keys.empty() ? std::string("no Wounded, MissionFailed, OptinPayoutObjective or GameflowIndex key") : s_Keys,
+          s_Keys.empty()
+              ? std::string(
+                    "no Wounded, MissionFailed, ClientReqsFailed, OptinPayoutObjective, GameflowIndex or MyPayout key")
+              : s_Keys,
           s_Kept.empty() ? std::string("none") : s_Kept, m_Death.isProtected.load() ? "yes" : "no");
 }
 

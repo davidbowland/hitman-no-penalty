@@ -4,33 +4,41 @@
 
 A [ZHMModSDK](https://github.com/OrfeasZ/ZHMModSDK) mod for HITMAN World of Assassination's Freelancer mode.
 
+This mod makes failures, quits, and restarts less punishing. Every feature is optional and configurable.
+
+NoPenalty keeps itself current: by default it offers new versions as a one-click update in game, or it can update automatically.
+
 ## Installation
 
 1. Install [ZHMModSDK](https://github.com/OrfeasZ/ZHMModSDK).
-2. Download `NoPenalty-<version>.zip` from [Releases](../../releases).
+2. Download `NoPenalty-<version>.zip` from the [latest release](../../releases/latest).
 3. Close the game. Open the game's folder (in Steam: right-click the game, then **Manage** > **Browse local files**) and copy the zip's `Retail` folder into it.
 4. Start the game, press `~`, turn on **NoPenalty** in the mod list, and restart the game.
 5. Press `~` and click **NoPenalty** for the settings.
 
 Works on Windows, and on Linux and the Steam Deck through Proton.
 
+### Updating
+
+NoPenalty updates itself from the in-game menu, with one click or automatically.
+
 ## Features
 
 Options this mod provides:
 
-- go straight to the safehouse from the main menu
+- go straight from the main menu to the safehouse, skipping the screens in between
 - add Restart to the pause menu
-- exiting a mission from the pause menu won't cost your merces or gear
-- keep your tools and merces when aborting a campaign
-- keep your tools when you switch to and from hardcore mode
+- exit a mission from the pause menu without losing your merces or gear
+- keep your tools and merces when you abort a campaign
+- keep your tools when you switch to or from hardcore mode
 - restart automatically when 47 dies
 - restart automatically when the prestige objective fails in hardcore mode
-- show a reminder when a showdown starts that dying or exiting early results in a campaign loss
+- when a showdown starts, remind you that dying or exiting early loses the campaign
 - check for new versions of the mod and install them with one click or automatically
 
 Every option can be turned on or off in the in-game menu. Changes to the first two take effect after you restart the game.
 
-**Showdowns.** In showdowns, dying or exiting early results in a campaign loss, as it would without the mod. Restarting from the pause menu still works.
+**Showdowns.** In showdowns, dying or exiting early still loses the campaign, as it would without the mod. Restarting from the pause menu still works.
 
 **Alerted missions.** The game ends your campaign when a location is both alerted and failed. After a penalty-free exit from an alerted mission, NoPenalty takes the location off alert on your next safehouse visit. If that doesn't work, the location stays alerted and failed, and your campaign can end.
 

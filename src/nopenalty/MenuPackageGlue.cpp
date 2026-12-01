@@ -33,6 +33,7 @@
 
 using np::LogError;
 using npglue::GuardedHook;
+using npglue::LogFaultOnce;
 
 namespace {
 
@@ -104,11 +105,6 @@ DWORD SafeRestartJson(RestartJsonOut* p_Out) {
 
 const char* StatusName(int p_Status) {
     return pkg::ResourceStatusName(p_Status);
-}
-
-void LogFault(std::atomic<bool>& p_Logged, const char* p_What, DWORD p_Code) {
-    if (!p_Logged.exchange(true))
-        LogError("{}: fault (exception 0x{:08X}); logged once per session", p_What, static_cast<uint32_t>(p_Code));
 }
 
 // A menu file's resource chain for the log: "<name> <hash>[ (found by scanning
@@ -481,7 +477,7 @@ void NoPenalty::LogRestartJsonResource(std::string_view p_Where) {
     RestartJsonOut s_Out {};
 
     if (const DWORD s_Code = SafeRestartJson(&s_Out)) {
-        LogFault(m_LoggedResourceFault, "pause restart: reading restart.json's resource entry", s_Code);
+        LogFaultOnce(m_LoggedResourceFault, "pause restart: reading restart.json's resource entry", s_Code);
         return;
     }
 
@@ -577,7 +573,7 @@ void NoPenalty::ScanHttpResponse(ZHttpResultDynamicObject* p_Result) {
     BufferOut s_Buffer {};
 
     if (const DWORD s_Code = SafeGetBuffer(p_Result, &s_Buffer)) {
-        LogFault(m_LoggedHttpFault, "http: reading a response buffer", s_Code);
+        LogFaultOnce(m_LoggedHttpFault, "http: reading a response buffer", s_Code);
         return;
     }
 
@@ -596,7 +592,7 @@ void NoPenalty::ScanHttpResponse(ZHttpResultDynamicObject* p_Result) {
     std::vector<uint8_t> s_Bytes(s_Buffer.size);
 
     if (const DWORD s_Code = SafeCopyBytes(s_Bytes.data(), s_Buffer.data, s_Bytes.size())) {
-        LogFault(m_LoggedHttpFault, "http: copying a response buffer", s_Code);
+        LogFaultOnce(m_LoggedHttpFault, "http: copying a response buffer", s_Code);
         return;
     }
 

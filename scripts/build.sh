@@ -8,14 +8,6 @@ cd "$(dirname "$0")/.."
 # shellcheck source=scripts/lib/docker.sh
 . scripts/lib/docker.sh
 
-# A cache from before NP_DWARF has -gdwarf baked into the RelWithDebInfo flags, which would
-# override NP_DWARF; start that build dir's configuration over.
-if [ -f build/CMakeCache.txt ] &&
-   grep -E '^CMAKE_(C|CXX)_FLAGS_RELWITHDEBINFO[:=].*gdwarf' build/CMakeCache.txt >/dev/null; then
-    echo "Removing build/CMakeCache.txt (it predates NP_DWARF)"
-    rm -f build/CMakeCache.txt
-fi
-
 # shellcheck disable=SC2016 # $1 expands in the container
 docker_run bash -c 'cmake -S /src -B /src/build -G Ninja \
                          -DCMAKE_TOOLCHAIN_FILE=/src/cmake/clang-cl.cmake \

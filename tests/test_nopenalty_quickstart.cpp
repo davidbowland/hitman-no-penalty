@@ -89,10 +89,8 @@ np::PatchScan Scan(int p_Number, bool p_Contains, bool p_Deletes = false, bool p
 } // namespace
 
 TEST_CASE("quick start: the actions name the safehouse contract and the Freelancer page") {
-    CHECK(np::FreelancerTileAccept() == kVanillaAccept);
     CHECK(np::SafehouseStartAccept() == kPatchedAccept);
     CHECK(np::SafehouseStartAccept().find(np::kSafehouseContractId) != std::string_view::npos);
-    CHECK(np::EarlierSafehouseStartAccept() == kEarlierAccept);
 }
 
 TEST_CASE("quick start: the safehouse starts through its planning page, never by a bare start-contract") {

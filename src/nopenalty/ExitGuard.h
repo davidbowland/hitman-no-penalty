@@ -10,7 +10,6 @@
 #include "EntityIds.h"
 #include "Pins.h"
 #include "Territory.h"
-#include "Watch.h"
 
 namespace np {
 
@@ -165,8 +164,9 @@ inline constexpr int64_t kUnalertDelayMs = 1'000;
 //
 // Thread-safe. The pin hooks (any thread) call OnSignal, Arm and the status
 // reads (GetStatus, MissionTerritory, RemainingMs, AnySafehousePending,
-// GetFirstBlockRecord); the scene hooks, frame update and overlay call the
-// rest. All state is guarded by m_Mutex except m_Status and m_SafehousePending,
+// GetFirstBlockRecord, and the pending exit's InSafehouseVisit,
+// SafehouseBlocked, QueuedIncrements and PendingUnalert); the scene hooks,
+// frame update and overlay call the rest. All state is guarded by m_Mutex except m_Status and m_SafehousePending,
 // atomics written under the lock and read without it by GetStatus,
 // SafehousePending and AnySafehousePending, which the pin hook may call for any
 // pin. OnSignal locks only for a pair that can block in the current scene.
@@ -209,9 +209,6 @@ public:
     // safehouse bits its first block sets survive the restarted mission
     // reaching playing.
     bool Arm(int64_t p_NowMs, bool p_ForRestart = false);
-
-    // The last arm was a death's (p_ForRestart). Stays until the next Arm.
-    bool ArmedForRestart() const;
 
     // The safehouse bits were set by a death's first block (or restored as
     // one): another scene reaching playing keeps them. Cleared with the bits.

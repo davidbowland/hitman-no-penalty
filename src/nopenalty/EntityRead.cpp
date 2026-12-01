@@ -1,5 +1,6 @@
 #include "EntityRead.h"
 
+#include "EntityIds.h"
 #include "Guard.h"
 #include "ModLog.h"
 #include "NpLogTopics.h"
@@ -7,6 +8,7 @@
 
 #include <Glacier/Hash.h>
 #include <Glacier/Reflection.h>
+#include <Glacier/ZScene.h>
 
 #include <algorithm>
 #include <atomic>

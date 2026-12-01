@@ -41,7 +41,7 @@ std::string_view PrestigeRestartWhyNot(PrestigeRestartDecision p_Decision);
 // kCpdHardcore's bool data. Pin hook; allocation-free.
 std::optional<bool> HardcoreFromPin(uint64_t p_EntityId, uint32_t p_PinId, std::optional<bool> p_BoolData);
 
-// The hardcore state as tracked: empty when unknown.
+// The hardcore state as tracked: "on", "off", or "unknown" when empty.
 std::string_view HardcoreText(std::optional<bool> p_State);
 
 } // namespace np

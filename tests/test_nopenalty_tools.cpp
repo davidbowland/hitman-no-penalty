@@ -38,7 +38,7 @@ TEST_CASE("tools: JsonStringArray reads one key's string array") {
 }
 
 // The tools to put back: the departure list minus what the exit saved and
-// minus what the mod itself took off during the mission (tools handed to 47),
+// minus what another mod took off during the mission (tools handed to 47),
 // counted per id (a tool can be owned more than once), in departure order.
 TEST_CASE("tools: the tools to restore are the departure list minus saved and taken") {
     const std::string a(kA), b(kB), c(kC);
@@ -47,7 +47,7 @@ TEST_CASE("tools: the tools to restore are the departure list minus saved and ta
     CHECK(np::ToolsToRestore({a, b, c}, {}, {}) == Ids {a, b, c});
     // Nothing missing.
     CHECK(np::ToolsToRestore({a, b}, {b, a}, {}).empty());
-    // The mod gave b to 47 (RemoveRepositoryId): b is not put back.
+    // Another mod gave b to 47 (RemoveRepositoryId): b is not put back.
     CHECK(np::ToolsToRestore({a, b, c}, {}, {b}) == Ids {a, c});
     // Duplicates count.
     CHECK(np::ToolsToRestore({a, a, b}, {a}, {}) == Ids {a, b});
@@ -60,7 +60,7 @@ TEST_CASE("tools: the tools to restore are the departure list minus saved and ta
 
 // The departure list is the "Transient items" list as the mission scene
 // loaded it (its OnRepositoryId outputs, ended by OnDone); a new mission load
-// starts it again; ids the mod removes afterwards are counted as taken.
+// starts it again; ids another mod removes afterwards are counted as taken.
 TEST_CASE("tools: the departure snapshot restarts with each mission load") {
     const std::string a(kA), b(kB);
     np::ToolSnapshot snapshot;

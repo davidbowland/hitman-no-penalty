@@ -3,7 +3,6 @@
 #include <Common.h> // Windows.h with NOMINMAX, as the SDK headers need
 
 #include <Glacier/ZEntity.h>
-#include <Glacier/ZScene.h>
 
 #include <cstddef>
 #include <cstdint>
