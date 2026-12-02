@@ -41,7 +41,7 @@ std::optional<std::map<std::string, FlatValue, std::less<>>> ParseFlatObject(std
         while (s_At < p_Json.size() && IsSpace(p_Json[s_At]))
             ++s_At;
     };
-    // A string without escapes; s_At is on its opening quote.
+    // A string without escapes or control characters; s_At is on its opening quote.
     const auto s_String = [&]() -> std::optional<std::string> {
         const size_t s_Start = s_At + 1;
         const size_t s_End = p_Json.find('"', s_Start);
@@ -53,6 +53,10 @@ std::optional<std::map<std::string, FlatValue, std::less<>>> ParseFlatObject(std
 
         if (s_Text.find('\\') != std::string_view::npos)
             return std::nullopt;
+
+        for (const char s_Char : s_Text)
+            if (static_cast<unsigned char>(s_Char) < 0x20)
+                return std::nullopt;
 
         s_At = s_End + 1;
         return std::string(s_Text);

@@ -417,9 +417,9 @@ DEFINE_PLUGIN_DETOUR(NoPenalty, bool, ZEntitySceneContext_LoadScene, ZEntityScen
 
         const std::string s_Scene(s_SceneView);
 
-        LogTo(np::LogTopic::GameEvents, "load scene {} (type \"{}\", {} additional bricks): {}", s_Scene, s_Type,
-              parameters.m_aAdditionalBrickResources.size(),
-              s_IsMission ? "Freelancer mission" : "not a Freelancer mission");
+        Log("load scene {} (type \"{}\", {} additional bricks): {}", s_Scene, s_Type, // always: scenes
+            parameters.m_aAdditionalBrickResources.size(),
+            s_IsMission ? "Freelancer mission" : "not a Freelancer mission");
 
         if (s_IsMission && s_Territory && s_Territory->hot) {
             LogTo(np::LogTopic::Exit, "territory: {} showdown (hot mission): no death restart or penalty-free exit",
@@ -524,7 +524,7 @@ DEFINE_PLUGIN_DETOUR(NoPenalty, void, ZEntitySceneContext_ClearScene, ZEntitySce
 
         const std::string_view s_Scene =
             th ? th->m_SceneInitParameters.m_SceneResource.ToStringView() : std::string_view("<no scene context>");
-        LogTo(np::LogTopic::GameEvents, "clear scene {} (fully unload: {})", s_Scene, bFullyUnloadScene);
+        Log("clear scene {} (fully unload: {})", s_Scene, bFullyUnloadScene); // always: scenes
         LogDisarm(s_Disarm);
         ResetToggleGuard("the scene was cleared");
 

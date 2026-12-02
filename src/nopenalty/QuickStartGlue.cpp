@@ -1,7 +1,7 @@
 // The main menu's Freelancer tile goes straight to the safehouse (setting
 // freelancer_straight_to_safehouse): the patched dashboard.json for the mod's
 // menu package, which MenuPackageGlue.cpp writes, and the log-only check of
-// whether the server lists the file. Lines go to the log_game_events topic,
+// whether the server lists the file. Lines go to the log_quick_start topic,
 // except why the change was skipped (LogError).
 #include "NoPenalty.h"
 
@@ -24,7 +24,7 @@ namespace {
 
 namespace fs = std::filesystem;
 
-constexpr np::LogTopic kTopic = np::LogTopic::GameEvents;
+constexpr np::LogTopic kTopic = np::LogTopic::QuickStart;
 
 // dashboard.json is about 5.5 KB; anything much larger is not it.
 constexpr size_t kMaxDashboardSize = 1u << 20;

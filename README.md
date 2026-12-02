@@ -4,85 +4,113 @@
 
 A [ZHMModSDK](https://github.com/OrfeasZ/ZHMModSDK) mod for HITMAN World of Assassination's Freelancer mode.
 
-This mod makes failures, quits, and restarts less punishing. Every feature is optional and configurable.
+Failing, quitting and restarting are less punishing. Every feature is optional.
 
-NoPenalty keeps itself current: by default it offers new versions as a one-click update in game, or it can update automatically.
+## Features
+
+- Skip straight from the main menu to the safehouse
+- Restart from the pause menu
+- Exit missions without losing merces or gear
+- Keep tools and merces when aborting a campaign
+- Keep tools when switching hardcore mode on or off
+- Auto-restart when 47 dies
+- Auto-restart when a hardcore prestige objective fails
+- Showdown warning: dying or exiting still ends the campaign
+
+Turn each one on or off in the in-game menu. The first two take effect after you restart the game.
+
+**Showdowns** still end your campaign if you die or exit early. Restart from the pause menu still works.
+
+**Alerted missions** are risky to exit. NoPenalty clears the alert on your next safehouse visit. If that fails, your campaign can still end.
 
 ## Installation
 
 1. Install [ZHMModSDK](https://github.com/OrfeasZ/ZHMModSDK).
 2. Download `NoPenalty-<version>.zip` from the [latest release](../../releases/latest).
-3. Close the game. Open the game's folder (in Steam: right-click the game, then **Manage** > **Browse local files**) and copy the zip's `Retail` folder into it.
-4. Start the game, press `~`, turn on **NoPenalty** in the mod list, and restart the game.
+3. Close the game. Open the game's folder (in Steam: right-click the game, then **Manage** > **Browse local files**; on a Steam Deck, in Desktop Mode). Copy the zip's `Retail` folder into it. If asked, choose **Replace**.
+4. Start the game and press `~` (the key under Esc). Turn on **NoPenalty** in the mod list, then restart the game.
 5. Press `~` and click **NoPenalty** for the settings.
 
 Works on Windows, and on Linux and the Steam Deck through Proton.
 
 ### Updating
 
-NoPenalty updates itself from the in-game menu, with one click or automatically.
+NoPenalty checks for updates when the game starts. Install them with one click in its menu, or turn on automatic updates.
 
-## Features
+### Uninstalling
 
-Options this mod provides:
-
-- go straight from the main menu to the safehouse, skipping the screens in between
-- add Restart to the pause menu
-- exit a mission from the pause menu without losing your merces or gear
-- keep your tools and merces when you abort a campaign
-- keep your tools when you switch to or from hardcore mode
-- restart automatically when 47 dies
-- restart automatically when the prestige objective fails in hardcore mode
-- when a showdown starts, remind you that dying or exiting early loses the campaign
-- check for new versions of the mod and install them with one click or automatically
-
-Every option can be turned on or off in the in-game menu. Changes to the first two take effect after you restart the game.
-
-**Showdowns.** In showdowns, dying or exiting early still loses the campaign, as it would without the mod. Restarting from the pause menu still works.
-
-**Alerted missions.** The game ends your campaign when a location is both alerted and failed. After a penalty-free exit from an alerted mission, NoPenalty takes the location off alert on your next safehouse visit. If that doesn't work, the location stays alerted and failed, and your campaign can end.
+1. If **Show Restart** is on, turn it off and restart the game once. This removes the game package NoPenalty adds.
+2. Turn NoPenalty off in the SDK's mod list, or delete `Retail/mods/NoPenalty.dll`.
+3. To also remove its settings and logs, delete every file in `Retail/mods` whose name starts with `NoPenalty`, in upper or lower case.
 
 ## Troubleshooting
 
-- **Logs**: `Retail/mods/NoPenalty.log`, and `NoPenalty.prev.log` for the session before. The switches in the window's **Logs** section only change what goes in them. Logs can include your profile data, so check them before posting them.
-- **Reporting a bug**: attach both logs, and say what you did and roughly when.
-- **Uninstalling**: if you used **Show Restart**, turn it off and restart the game once, so NoPenalty removes the game package it adds. Then turn NoPenalty off in the SDK's mod list.
-- **`nopenalty-pending-exit.txt`** and **`nopenalty-pending-tools.txt`**: NoPenalty's own files in `Retail/mods`. They delete themselves; leave them alone.
-- **`NoPenalty.dll.old`**: the version an update replaced. NoPenalty deletes it the next time the game starts.
+- **Logs**: `Retail/mods/NoPenalty.log`, and `NoPenalty.prev.log` for the session before.
+- **Reporting a bug**: [open an issue](../../issues), attach both logs, and say what you did and roughly when. Logs can hold your profile data, so check them before you share them.
+- **Advanced settings**: **Logs** only changes what goes in the log. Leave **Testing tools** off when you play; they can fill the log.
+- **The mod does nothing**: restart the game after turning it on in the SDK's mod list.
+- **Leftover files**: `nopenalty-pending-*.txt` and `NoPenalty.dll.old` clean themselves up. Leave them alone.
 
 ## Building from source
 
-This part is for developers. The build runs in Docker (clang-cl and the Windows SDK through xwin), so no Windows machine is needed. It works on x86_64 and arm64 hosts.
+This part is for developers. Everything builds in Docker, so you don't need Windows. It works on x86_64 and arm64 hosts.
 
 ```sh
-scripts/test.sh           # build the Docker image if needed, then build and run the host tests
-scripts/build.sh          # cross-compile build/NoPenalty.dll and build/NoPenalty.pdb
-scripts/format.sh         # format src/ and tests/ with clang-format (--check: change nothing, fail on a diff, as CI does)
-scripts/package.sh        # pack build/NoPenalty.dll into build/NoPenalty-<version>.zip, the players' download
+scripts/test.sh       # build and run the unit tests
+scripts/build.sh      # build build/NoPenalty.dll and build/NoPenalty.pdb
+scripts/format.sh     # format src/ and tests/ (--check: fail on a diff instead)
+scripts/package.sh    # make the player zip and manifest.json in build/
 ```
 
-The first three scripts download and verify the ZHMModSDK DevPkg into `third_party/devpkg` when it's missing or out of date. The first run builds the Docker image, which downloads the Windows SDK and takes a while; building the image accepts Microsoft's license for the SDK and CRT (through `xwin --accept-license`).
+- The first run builds the Docker image. It downloads the Windows SDK, which takes a while, and accepts Microsoft's license for it (`xwin --accept-license`).
+- `test.sh` and `build.sh` fetch the ZHMModSDK DevPkg into `third_party/devpkg` when it's missing or out of date.
+- `package.sh` runs outside Docker. It needs `zip`, and a DevPkg from an earlier `build.sh`.
 
-Extra arguments to `scripts/test.sh` go to the doctest runner, e.g. `scripts/test.sh -tc="exit guard*"`. `NP_SANITIZE=address,undefined scripts/test.sh` or `NP_SANITIZE=thread scripts/test.sh` runs the tests under those sanitizers. `scripts/build.sh` also embeds DWARF debug info in the DLL, for debugging under Proton with GDB; `NP_DWARF=OFF scripts/build.sh` leaves it out, as the release build does.
+### Options
 
-The container gets two thirds of Docker's CPUs; set `DOCKER_CPUS` to change that. `scripts/build.sh`, `scripts/test.sh` and `scripts/format.sh` take a machine-wide lock, so builds from several checkouts or worktrees run one at a time. To hold it across several of them, wrap them in `scripts/locked.sh`, e.g. `scripts/locked.sh bash -c 'scripts/format.sh && scripts/build.sh'`.
+- `scripts/test.sh -tc="exit guard*"`: extra arguments go to doctest.
+- `NP_SANITIZE=address,undefined scripts/test.sh`: run the tests under ASan and UBSan.
+- `NP_SANITIZE=thread scripts/test.sh`: run the tests under TSan.
+- `NP_DWARF=OFF scripts/build.sh`: leave out DWARF debug info. It's on by default, for GDB under Proton. Release builds leave it out.
+- `DOCKER_CPUS=<n>`: CPUs for the container. The default is two thirds of Docker's.
+
+### The Docker lock
+
+`test.sh`, `build.sh` and `format.sh` share one machine-wide lock with other HITMAN mod checkouts, so only one runs at a time. To hold the lock across several commands, wrap them in `scripts/locked.sh`:
+
+```sh
+scripts/locked.sh bash -c 'scripts/format.sh && scripts/build.sh'
+```
 
 ### Deploying to a test machine
 
-The deploy scripts copy files over ssh to a Linux machine running the game through Proton, such as a Steam Deck with ssh enabled. Copy `scripts/local.env.example` to `scripts/local.env` (it's gitignored) and set:
+These scripts copy files over ssh to a Linux machine running the game through Proton, such as a Steam Deck with ssh on. Copy `scripts/local.env.example` to `scripts/local.env` (it's gitignored) and set:
 
-- `DECK_HOST`: the ssh target, e.g. `deck@steamdeck.local`;
-- `GAME_DIR` (optional): the game folder, if it isn't in the default Steam library location.
+- `DECK_HOST`: the ssh target, for example `deck@steamdeck.local`
+- `GAME_DIR` (optional): the game folder, if it isn't in the default Steam library
 
-Values already set in your environment win over `local.env`.
+Environment variables override `local.env`.
 
-- `scripts/deploy.sh` copies `build/NoPenalty.dll` into the game's `Retail/mods/` folder and enables it in `mods.ini`. It refuses to run while the game is running, and needs the game to have been started once with the SDK installed (so `mods.ini` exists).
-- `scripts/fetch-log.sh` copies `NoPenalty.log` and, if there is one, `NoPenalty.prev.log` into `logs/`, with a timestamp in their names.
-- `scripts/ini-set.sh <ini name> <section> key=value ...` changes settings in an ini file in the mods folder (it also refuses while the game is running), e.g. `scripts/ini-set.sh nopenalty.ini settings pause_restart=true`.
+- `scripts/deploy.sh`: copy `build/NoPenalty.dll` to `Retail/mods/` and enable it in `mods.ini`. Start the game once with the SDK first, so `mods.ini` exists.
+- `scripts/fetch-log.sh`: copy both logs into `logs/`, with a timestamp in their names.
+- `scripts/ini-set.sh <ini name> <section> key=value ...`: change settings in an ini file in the mods folder. For example, `scripts/ini-set.sh nopenalty.ini settings pause_restart=true`.
+
+`deploy.sh` and `ini-set.sh` refuse to run while the game is running.
 
 ### Continuous integration
 
-GitHub Actions (`.github/workflows/pipeline.yaml`) runs the tests (plain, and under the sanitizers), builds the DLL and checks the formatting on every push, and uploads `NoPenalty.dll`, `NoPenalty.pdb` and the player package (`NoPenalty-<version>.zip`, made by `scripts/package.sh`) as build artifacts. A push to `main` also releases: it publishes the version `CMakeLists.txt` sets (`scripts/version.sh`) as a GitHub Release tagged `v<version>` with all three files, then commits the next minor version to `main`. The release job needs a `GIT_EMAIL` repository secret, the email its version commits are made with.
+GitHub Actions (`.github/workflows/pipeline.yaml`) runs on every push. It:
+
+1. runs the tests, plain and under the sanitizers;
+2. builds and packages the DLL;
+3. checks the formatting;
+4. uploads the DLL, PDB, zip and `manifest.json` as build artifacts.
+
+A newer push cancels an older run, except on `main`, where runs wait their turn.
+
+A push to `main` also makes a release. It publishes the version `CMakeLists.txt` sets as a GitHub Release tagged `v<version>`, with all four files. The in-game updater reads that release's `manifest.json`. Then it commits the next minor version to `main`.
+
+The release job needs a `GIT_EMAIL` repository secret: the email its version commits use.
 
 ## License
 

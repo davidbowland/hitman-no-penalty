@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Sets keys in a section of a mod's ini on the Steam Deck, adding any key the section lacks,
-# after a timestamped backup. Keeps the file's line endings (CRLF if it uses CRLF). Refuses
-# while HITMAN runs, and fails if the section doesn't exist.
+# Sets keys in a section of a mod's ini on the Steam Deck, adding any key the section lacks.
+# Keeps the file's line endings (CRLF if it uses CRLF). Refuses while HITMAN runs, and fails
+# if the section doesn't exist.
 # Usage: scripts/ini-set.sh <ini name> <section> key=value [key=value ...]
 # e.g. scripts/ini-set.sh nopenalty.ini settings log_restart=true
 # Host and game folder come from DECK_HOST and GAME_DIR, set in the environment or in
@@ -102,7 +102,6 @@ END {
     fi
     exit "${status}"
 }
-cp "${f}" "${f}.bak-$(date +%Y%m%d-%H%M%S)"
 mv "${f}.new" "${f}"
 # Show the section as it is now.
 WANT="${want}" awk '

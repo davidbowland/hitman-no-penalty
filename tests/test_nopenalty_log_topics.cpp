@@ -25,6 +25,11 @@ TEST_CASE("nopenalty log topics: the tool lists have their own switch") {
     CHECK(std::find(np::kLogTopics.begin(), np::kLogTopics.end(), np::LogTopic::Tools) != np::kLogTopics.end());
 }
 
+TEST_CASE("nopenalty log topics: the Freelancer shortcut has its own switch") {
+    CHECK(np::LogTopicKey(np::LogTopic::QuickStart) == "log_quick_start");
+    CHECK(std::find(np::kLogTopics.begin(), np::kLogTopics.end(), np::LogTopic::QuickStart) != np::kLogTopics.end());
+}
+
 TEST_CASE("nopenalty log topics: a switch turns only its own topic off") {
     np::SetLogTopicOn(np::LogTopic::GameEvents, false);
     CHECK_FALSE(np::LogTopicOn(np::LogTopic::GameEvents));

@@ -12,10 +12,12 @@
 #include <array>
 #include <cfloat>
 #include <cmath>
+#include <exception>
 #include <string>
 #include <string_view>
 
 using np::Log;
+using np::LogError;
 using namespace npglue;
 
 namespace {
@@ -144,7 +146,7 @@ std::string Megabytes(uint64_t p_Bytes) {
 } // namespace
 
 // Rows are drawn in this order, so each heading's rows stay together.
-const std::array<NoPenalty::NpSetting, 15> NoPenalty::kNpSettings {{
+const std::array<NoPenalty::NpSetting, 16> NoPenalty::kNpSettings {{
     {"freelancer_straight_to_safehouse", "Main menu", "Freelancer goes straight to the safehouse",
      "Choosing Freelancer on the main menu takes you straight to the safehouse, without the Freelancer page (the "
      "planning screen shows for a moment and starts by itself). Freelancer under Game Modes still opens the "
@@ -199,29 +201,33 @@ const std::array<NoPenalty::NpSetting, 15> NoPenalty::kNpSettings {{
      "from the next time you start the game. Turning this on installs an update that's waiting. Needs \"Check for "
      "updates\" on.",
      false, true, 14, &NoPenalty::m_AutoUpdate},
-    // The log switches: np::LogTopicKey's keys (NpLogTopics.h), in alphabetical order of label.
-    {"log_game_events", nullptr, "Log: level loads and game events",
-     "Writes level loads and the game signals, events, saves and menu pages NoPenalty watches to the log file, "
-     "and how the main menu's Freelancer shortcut was set up, for troubleshooting. Most of the log's lines come "
-     "from this.",
-     false, true, 11, nullptr, np::LogTopic::GameEvents},
+    // The log switches: np::LogTopicKey's keys (NpLogTopics.h). The Logs section's, in alphabetical order of label.
+    {"log_quick_start", nullptr, "Log: Freelancer shortcut",
+     "Writes how \"Freelancer goes straight to the safehouse\" was set up to the log file, for troubleshooting: "
+     "the menu file it changes, where the game loads that file from, and whether the server sends its own copy.",
+     true, true, 15, nullptr, np::LogTopic::QuickStart, NpSection::Logs},
     {"log_restart", nullptr, "Log: mission restarts",
      "Writes what happens when you use the pause menu's Restart, the restart after a failed "
      "hardcore prestige objective, or the restart when 47 dies to the log file, for troubleshooting.",
-     true, true, 10, nullptr, np::LogTopic::Restart},
+     true, true, 10, nullptr, np::LogTopic::Restart, NpSection::Logs},
     {"log_exit", nullptr, "Log: penalty-free exit",
      "Writes each step of the penalty-free exit to the log file, for troubleshooting: arming it, the penalties it "
      "stops, the protection on your next safehouse visit, the alert it clears and the tools it keeps.",
-     true, true, 8, nullptr, np::LogTopic::Exit},
+     true, true, 8, nullptr, np::LogTopic::Exit, NpSection::Logs},
     {"log_kept_items", nullptr, "Log: tools and merces kept",
      "Writes how the hardcore switch and Abort Campaign keep your tools and merces to the log file, for "
      "troubleshooting.",
-     true, true, 9, nullptr, np::LogTopic::KeptItems},
-    {"log_tools", nullptr, "Log: your Freelancer tools",
+     true, true, 9, nullptr, np::LogTopic::KeptItems, NpSection::Logs},
+    // The Testing tools section's, in alphabetical order of label; their ini keys are log_* like the others.
+    {"log_game_events", nullptr, "Record game events",
+     "Writes the game signals, events, saves and menu pages NoPenalty watches to the log file. Most of the log's "
+     "lines come from this.",
+     false, true, 11, nullptr, np::LogTopic::GameEvents, NpSection::Testing},
+    {"log_tools", nullptr, "Record your Freelancer tool lists",
      "Writes your Freelancer tool lists to the log file, for troubleshooting missing tools: as the server hands "
      "them to the game at start, what each save adds or removes, and what the safehouse holds. Tools are named "
      "once the game has named them in this session.",
-     false, true, 12, nullptr, np::LogTopic::Tools},
+     false, true, 12, nullptr, np::LogTopic::Tools, NpSection::Testing},
 }};
 
 void NoPenalty::OnDrawMenu() {
@@ -260,7 +266,11 @@ void NoPenalty::OnDrawUI(bool p_HasFocus) {
         ImGui::Spacing();
         DrawUpdateSection();
         DrawSettingsSection();
+        // A heading like Settings, over the folds most players never open.
+        ImGui::SeparatorText("Advanced");
+        np::WrappedTextAvail("For troubleshooting and testing: most players never need these.");
         DrawLogsSection();
+        DrawTestingSection();
         DrawDetailsSection(s_Snapshot);
     }
 
@@ -301,8 +311,18 @@ void NoPenalty::CheckUpdateNotice() {
     m_UpdateNotice.Post();
 
     // Announced once: the next session announces nothing for this version.
-    if (*s_Notice == np::UpdateNotice::Updated)
-        SetSetting(kSettings, kLastVersionKey, np::VersionText(m_Version));
+    // A failed save only means the notice may show again next session.
+    if (*s_Notice == np::UpdateNotice::Updated) {
+        try {
+            SetSetting(kSettings, kLastVersionKey, np::VersionText(m_Version));
+        }
+        catch (const std::exception& e) {
+            LogError("updates: couldn't save {}: {}", kLastVersionKey, e.what());
+        }
+        catch (...) {
+            LogError("updates: couldn't save {}: unknown exception", kLastVersionKey);
+        }
+    }
 
     constexpr std::array<const char*, 5> kNames {"none", "update available", "installed, restart to use it", "updated",
                                                  "needs attention"};
@@ -462,36 +482,46 @@ void NoPenalty::DrawSettingsSection() {
         np::WrappedText("Showdowns: dying or exiting early results in a campaign loss.",
                         std::max(p_Width - s_Used, 1.0f));
     });
-    DrawSettingRows(false);
+    DrawSettingRows(NpSection::Settings);
     ImGui::Spacing();
 }
 
 void NoPenalty::DrawLogsSection() {
-    if (!Fold("Logs (for troubleshooting)###np-logs", m_LogsOpen))
+    if (!Fold("Logs###np-logs", m_LogsOpen))
         return;
 
     np::WrappedTextAvail("These switches decide what goes into the log file, NoPenalty.log, next to the mod; they "
                          "change nothing in the game. A few essential lines are always written: the mod loading, the "
-                         "settings it read, and errors.");
-    DrawSettingRows(true);
+                         "settings it read, level loads, and errors.");
+    DrawSettingRows(NpSection::Logs);
     ImGui::Spacing();
 }
 
-void NoPenalty::DrawSettingRows(bool p_Logs) {
+void NoPenalty::DrawTestingSection() {
+    if (!Fold("Testing tools###np-testing", m_TestingOpen))
+        return;
+
+    np::WrappedTextAvail("For testing the mod. These record much more and can fill the log file, so leave them off "
+                         "when you play.");
+    DrawSettingRows(NpSection::Testing);
+    ImGui::Spacing();
+}
+
+void NoPenalty::DrawSettingRows(NpSection p_Section) {
     const char* s_Group = nullptr;
 
     // Whether the two start-up settings took (set in Init), shown under their own rows.
     std::string s_PauseRestart;
     std::string s_QuickStart;
 
-    if (!p_Logs) {
+    if (p_Section == NpSection::Settings) {
         std::lock_guard s_Lock(m_SnapshotMutex);
         s_PauseRestart = m_Snapshot.pauseRestart;
         s_QuickStart = m_Snapshot.quickStart;
     }
 
     for (const NpSetting& s_Setting : kNpSettings) {
-        if (s_Setting.topic.has_value() != p_Logs)
+        if (s_Setting.section != p_Section)
             continue;
 
         if (s_Setting.group && (!s_Group || std::string_view(s_Group) != s_Setting.group)) {
@@ -611,7 +641,7 @@ void NoPenalty::DrawSettingRows(bool p_Logs) {
 }
 
 void NoPenalty::DrawDetailsSection(const OverlaySnapshot& p_Snapshot) {
-    if (!Fold("Details (for troubleshooting)###np-details", m_DetailsOpen))
+    if (!Fold("Details###np-details", m_DetailsOpen))
         return;
 
     const uint64_t s_Events = m_Probe.pinEvents.load(std::memory_order_relaxed);
@@ -625,9 +655,8 @@ void NoPenalty::DrawDetailsSection(const OverlaySnapshot& p_Snapshot) {
             fmt::format("Game events watched: {} ({} written to the log file; at most {} of each kind, {} in all)",
                         s_Events, s_Lines, kMaxLinesPerPin, kMaxPinLines));
     else
-        np::WrappedTextAvail(fmt::format("Game events watched: {} (not written to the log file: \"Log: level loads and "
-                                         "game events\" is off)",
-                                         s_Events));
+        np::WrappedTextAvail(fmt::format(
+            "Game events watched: {} (not written to the log file: \"Record game events\" is off)", s_Events));
 
     np::WrappedTextAvail(fmt::format("This level so far: {} menu pages shown, {} menu choices, {} exits seen",
                                      m_Probe.sceneExpands.load(std::memory_order_relaxed),

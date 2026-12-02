@@ -44,9 +44,7 @@ ssh -- "${DECK_HOST}" "mkdir -p $(printf '%q' "${RETAIL}/mods") && cat > ${dest}
 echo "Copied build/NoPenalty.dll to ${DECK_HOST}:${RETAIL}/mods/"
 
 # Adds the [nopenalty] section (the SDK reads mods.ini sections lowercased) when it is
-# missing, backing mods.ini up first to a timestamped mods.ini.bak-YYYYMMDD-HHMMSS (never
-# overwriting an earlier backup). New lines use the file's line ending (CRLF if it already
-# has one).
+# missing. New lines use the file's line ending (CRLF if it already has one).
 ssh -- "${DECK_HOST}" "bash -s -- $(printf '%q' "${RETAIL}")" <<'EOF'
 set -euo pipefail
 retail="$1"
@@ -64,13 +62,6 @@ if grep -qix "\[${section}\][[:space:]]*" "${ini}"; then
     echo "[${section}] already present in mods.ini"
     exit 0
 fi
-backup="${ini}.bak-$(date +%Y%m%d-%H%M%S)"
-if [ -e "${backup}" ]; then
-    echo "$(basename "${backup}") already exists -- run again in a second" >&2
-    exit 1
-fi
-cp "${ini}" "${backup}"
-echo "Backed up mods.ini to $(basename "${backup}")"
 # Make sure the new section starts on its own line.
 if [ -s "${ini}" ] && [ -n "$(tail -c1 "${ini}")" ]; then
     printf '%b' "${eol}" >> "${ini}"

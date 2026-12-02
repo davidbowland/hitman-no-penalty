@@ -99,9 +99,13 @@ private:
                           IPackageManager::EPartitionType type, int32_t patchLevel);
     DECLARE_PLUGIN_DETOUR(NoPenalty, void, ZHttpResultDynamicObject_OnBufferReady, ZHttpResultDynamicObject* th);
 
+    // The overlay section a setting is shown in.
+    enum class NpSection : uint8_t { Settings, Logs, Testing };
+
     // One [settings] key. kNpSettings (NoPenaltyUi.cpp) is the single list: Init reads them in `read` order within
-    // each of its passes and the overlay's Settings and Logs sections show them. A live setting applies at once,
-    // the others at the next game start. Log switches (`topic` set) only gate what is written to the log file.
+    // each of its passes and the overlay's Settings, Logs and Testing tools sections show them. A live setting
+    // applies at once, the others at the next game start. Log switches (`topic` set) only gate what is written to
+    // the log file.
     struct NpSetting {
         std::string_view key;
         const char* group; // The Settings section's heading above it; log ones have none.
@@ -112,8 +116,9 @@ private:
         size_t read;                                    // Init's order (the log's settings lines)
         std::atomic<bool> NoPenalty::* value = nullptr; // what it sets (none for log ones)
         std::optional<np::LogTopic> topic {};           // a log switch's topic
+        NpSection section = NpSection::Settings;
     };
-    static const std::array<NpSetting, 15> kNpSettings;
+    static const std::array<NpSetting, 16> kNpSettings;
 
     bool LoadBool(std::string_view p_Key, bool p_Default);
 
@@ -250,10 +255,12 @@ private:
     void DrawShowdownNotice();
     static int64_t SteadyNowMs();
     void DrawDetailsSection(const OverlaySnapshot& p_Snapshot);
-    // The window's Settings and Logs sections, drawn from kNpSettings; a change is saved at once (render thread).
+    // The window's Settings, Logs and Testing tools sections, drawn from kNpSettings; a change is saved at once
+    // (render thread).
     void DrawSettingsSection();
     void DrawLogsSection();
-    void DrawSettingRows(bool p_Logs);
+    void DrawTestingSection();
+    void DrawSettingRows(NpSection p_Section);
     // A folding section header, closed at first; a touch tap toggles it once (render thread).
     bool Fold(const char* p_Label, bool& p_Open);
 
@@ -397,6 +404,7 @@ private:
     np::Debounce m_SettingsDebounce {np::kTapDebounceSeconds};
     np::Debounce m_FoldDebounce {np::kTapDebounceSeconds};
     bool m_LogsOpen = false;
+    bool m_TestingOpen = false;
     bool m_DetailsOpen = false;
 
     // Last, so it is joined (~NoPenalty stops it first) before the members it uses are destroyed.

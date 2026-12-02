@@ -142,6 +142,21 @@ TEST_CASE("update: ParseUpdateManifest refuses a manifest it can't trust") {
     CHECK_FALSE(np::ParseUpdateManifest(std::string(np::kMaxManifestBytes + 1, ' ')).has_value());
 }
 
+TEST_CASE("update: ParseUpdateManifest refuses control characters as it does escapes") {
+    std::string s_EscapeError;
+    CHECK_FALSE(np::ParseUpdateManifest(Manifest("1.6\\u0030.0"), &s_EscapeError).has_value());
+    REQUIRE_FALSE(s_EscapeError.empty());
+
+    for (const std::string& s_Version : {std::string("1.6.0\n"), std::string("1.6.0\x01")}) {
+        CAPTURE(s_Version);
+        std::string s_Error;
+        CHECK_FALSE(np::ParseUpdateManifest(Manifest(s_Version), &s_Error).has_value());
+        CHECK(s_Error == s_EscapeError);
+    }
+
+    CHECK(np::ParseUpdateManifest(Manifest()).has_value());
+}
+
 TEST_CASE("update: DecideUpdate offers only a newer release the SDK can run") {
     const Version s_Current {1, 5, 0};
 

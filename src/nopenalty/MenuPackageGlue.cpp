@@ -128,8 +128,8 @@ std::string ResourceChainText(std::string_view p_Name, uint64_t p_Hash, const Re
                        *p_Ours ? "is in the chain" : "is not in the chain");
 }
 
-// Quick start lines go to the GameEvents topic, as in QuickStartGlue.cpp.
-constexpr np::LogTopic kQuickStartTopic = np::LogTopic::GameEvents;
+// Quick start lines go to the QuickStart topic, as in QuickStartGlue.cpp.
+constexpr np::LogTopic kQuickStartTopic = np::LogTopic::QuickStart;
 
 } // namespace
 
@@ -543,12 +543,12 @@ DEFINE_PLUGIN_DETOUR(NoPenalty, void, ZHttpResultDynamicObject_OnBufferReady, ZH
 // Log only: whether a server response lists the menu files in its blob diff
 // (the game then fetches them from the server instead of using the local
 // ones), holds restart.json itself, or mentions a server-sent package
-// (Show Restart or the Freelancer shortcut on, with the Restart or GameEvents
+// (Show Restart or the Freelancer shortcut on, with the Restart or QuickStart
 // topic), and the Freelancer item lists it holds (the Tools topic). Bodies
 // are never logged, except restart.json's own content and those item lists.
 void NoPenalty::ScanHttpResponse(ZHttpResultDynamicObject* p_Result) {
     const bool s_MenuScan = (m_PauseRestart || m_QuickStart) &&
-                            (np::LogTopicOn(np::LogTopic::Restart) || np::LogTopicOn(np::LogTopic::GameEvents));
+                            (np::LogTopicOn(np::LogTopic::Restart) || np::LogTopicOn(np::LogTopic::QuickStart));
     const bool s_ToolScan = np::LogTopicOn(np::LogTopic::Tools);
 
     if (!s_MenuScan && !s_ToolScan)

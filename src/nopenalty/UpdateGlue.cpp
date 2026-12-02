@@ -258,8 +258,18 @@ void NoPenalty::InitUpdates(bool p_ExistingInstall) {
     m_JustUpdated = s_Previous < m_Version;
 
     // Nothing to announce (a new install, a downgrade or an unreadable value): this version is the one seen.
-    if (!m_JustUpdated && s_Stored != np::VersionText(m_Version))
-        SetSetting(kSettings, kLastVersionKey, np::VersionText(m_Version));
+    // A failed save is only logged, so the rest of Init() still runs.
+    if (!m_JustUpdated && s_Stored != np::VersionText(m_Version)) {
+        try {
+            SetSetting(kSettings, kLastVersionKey, np::VersionText(m_Version));
+        }
+        catch (const std::exception& e) {
+            LogError("updates: couldn't save {}: {}", kLastVersionKey, e.what());
+        }
+        catch (...) {
+            LogError("updates: couldn't save {}: unknown exception", kLastVersionKey);
+        }
+    }
 
     const std::filesystem::path s_Dll = np::ModFile();
     const int s_Removed = s_Dll.empty() ? 0 : np::RemoveUpdateLeftovers(s_Dll);
