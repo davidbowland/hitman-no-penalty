@@ -175,17 +175,25 @@ void NoPenalty::CheckExitTools(uint32_t p_EventIndex, std::string_view p_CpdSet)
             return;
         }
 
-        std::vector<std::string> s_Missing = np::ToolsToRestore(m_Tools.list.Listed(), *s_Saved, m_Tools.list.Taken());
+        // The armed exit blocks "Clear inventory items", so its save normally
+        // has no InventoryItems: a tool a mod handed 47 was carried out only
+        // if they hold it.
+        const std::optional<std::vector<std::string>> s_Carried = np::JsonStringArray(p_CpdSet, "InventoryItems");
+        np::ExitToolsRestore s_Restore = np::ToolsToRestore(m_Tools.list.Listed(), *s_Saved, m_Tools.list.Taken(),
+                                                            s_Carried.value_or(std::vector<std::string> {}));
         LogTo(np::LogTopic::Exit,
-              "tools: armed exit's CpdSet #{} saved TransientItems with {} tools; departure list {}, taken by a mod "
-              "{}: {} missing{}",
-              p_EventIndex, s_Saved->size(), m_Tools.list.Listed().size(), m_Tools.list.Taken().size(),
-              s_Missing.size(),
-              s_Missing.empty() ? "" : " (pushed back in the next safehouse visit): " + IdList(s_Missing));
+              "tools: armed exit's CpdSet #{} saved TransientItems with {} tools and {}; departure list {}, taken by "
+              "a mod {} ({} pushed back{}): {} missing{}",
+              p_EventIndex, s_Saved->size(),
+              s_Carried ? fmt::format("InventoryItems with {} items", s_Carried->size()) : "no InventoryItems",
+              m_Tools.list.Listed().size(), m_Tools.list.Taken().size(), s_Restore.takenPushedBack,
+              s_Restore.takenCarried ? fmt::format(", {} in its InventoryItems", s_Restore.takenCarried) : "",
+              s_Restore.tools.size(),
+              s_Restore.tools.empty() ? "" : " (pushed back in the next safehouse visit): " + IdList(s_Restore.tools));
 
         // Every teardown CpdSet carries the whole TransientItems list, so the
         // latest one replaces the queue rather than appending to it.
-        m_Tools.toRestore = std::move(s_Missing);
+        m_Tools.toRestore = std::move(s_Restore.tools);
         m_Tools.restoreInAnyVisit = false;
     }
 
@@ -206,7 +214,7 @@ void NoPenalty::CheckRestoredTools(uint32_t p_EventIndex, std::string_view p_Cpd
             return;
 
         // Pushed ids the CpdSet lacks (as a multiset).
-        const std::vector<std::string> s_Lacking = np::ToolsToRestore(m_Tools.restored, *s_Saved, {});
+        const std::vector<std::string> s_Lacking = np::IdsMinus(m_Tools.restored, *s_Saved);
         LogTo(np::LogTopic::Exit,
               "tools: CpdSet #{} saved TransientItems with {} tools: {} of the {} pushed back are in it{}",
               p_EventIndex, s_Saved->size(), m_Tools.restored.size() - s_Lacking.size(), m_Tools.restored.size(),

@@ -161,9 +161,9 @@ std::string ItemLog::Named(const std::vector<std::string>& p_Ids) const {
 }
 
 std::string ItemLog::Change(const std::vector<std::string>& p_Before, const std::vector<std::string>& p_After) const {
-    // As multisets: ToolsToRestore(a, b, {}) is what a has that b lacks.
-    const std::vector<std::string> s_Removed = ToolsToRestore(p_Before, p_After, {});
-    const std::vector<std::string> s_Added = ToolsToRestore(p_After, p_Before, {});
+    // As multisets: IdsMinus(a, b) is what a has that b lacks.
+    const std::vector<std::string> s_Removed = IdsMinus(p_Before, p_After);
+    const std::vector<std::string> s_Added = IdsMinus(p_After, p_Before);
 
     if (s_Removed.empty() && s_Added.empty())
         return "unchanged";

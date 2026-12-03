@@ -2,6 +2,7 @@
 
 #include "EntityIds.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -23,11 +24,28 @@ namespace np {
 // well-formed array of strings.
 std::optional<std::vector<std::string>> JsonStringArray(std::string_view p_Json, std::string_view p_Key);
 
-// The tools to push back: p_Departure minus p_Saved minus p_Taken, counted
-// per id, in departure order.
-std::vector<std::string> ToolsToRestore(const std::vector<std::string>& p_Departure,
-                                        const std::vector<std::string>& p_Saved,
-                                        const std::vector<std::string>& p_Taken);
+// p_From minus p_Remove as multisets (counted per id), in p_From's order.
+std::vector<std::string> IdsMinus(const std::vector<std::string>& p_From, const std::vector<std::string>& p_Remove);
+
+struct ExitToolsRestore {
+    // The tools to push back, in departure order.
+    std::vector<std::string> tools;
+    // Of those, how many a mod had taken off "Transient items".
+    size_t takenPushedBack = 0;
+    // Tools a mod took that the exit's InventoryItems holds: not pushed back.
+    size_t takenCarried = 0;
+};
+
+// The tools an armed exit lost: p_Departure minus p_Saved (the exit's
+// TransientItems), counted per id, in departure order. A tool a mod took off
+// the list (p_Taken, e.g. FreelancerRandomizer handing it to 47) is lost too:
+// the armed exit blocks "Clear inventory items" and its save holds no
+// InventoryItems, so the carried gear stays as it was at departure, without
+// the tool. Only when the exit's CpdSet does save InventoryItems (p_Carried;
+// empty when it has none) and they hold the id is a taken tool counted as
+// carried out and left alone, so it is not owned twice.
+ExitToolsRestore ToolsToRestore(const std::vector<std::string>& p_Departure, const std::vector<std::string>& p_Saved,
+                                const std::vector<std::string>& p_Taken, const std::vector<std::string>& p_Carried);
 
 // The pending-tools file keeps the tools still to be saved (queued for the
 // push back, or pushed back but not yet in a CpdSet) across a game restart.

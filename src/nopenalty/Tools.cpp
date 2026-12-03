@@ -45,28 +45,41 @@ std::optional<std::vector<std::string>> JsonStringArray(std::string_view p_Json,
     return std::nullopt;
 }
 
-std::vector<std::string> ToolsToRestore(const std::vector<std::string>& p_Departure,
-                                        const std::vector<std::string>& p_Saved,
-                                        const std::vector<std::string>& p_Taken) {
+std::vector<std::string> IdsMinus(const std::vector<std::string>& p_From, const std::vector<std::string>& p_Remove) {
     std::map<std::string, int> s_Gone;
 
-    for (const std::string& s_Id : p_Saved)
+    for (const std::string& s_Id : p_Remove)
         ++s_Gone[s_Id];
 
-    for (const std::string& s_Id : p_Taken)
-        ++s_Gone[s_Id];
+    std::vector<std::string> s_Left;
 
-    std::vector<std::string> s_Restore;
-
-    for (const std::string& s_Id : p_Departure) {
+    for (const std::string& s_Id : p_From) {
         int& s_Count = s_Gone[s_Id];
 
         if (s_Count > 0)
             --s_Count;
         else
-            s_Restore.push_back(s_Id);
+            s_Left.push_back(s_Id);
     }
 
+    return s_Left;
+}
+
+ExitToolsRestore ToolsToRestore(const std::vector<std::string>& p_Departure, const std::vector<std::string>& p_Saved,
+                                const std::vector<std::string>& p_Taken, const std::vector<std::string>& p_Carried) {
+    // The taken tools the exit's InventoryItems holds (both lists, counted
+    // per id), and the rest, which nothing carried out.
+    const std::vector<std::string> s_TakenLost = IdsMinus(p_Taken, p_Carried);
+    const std::vector<std::string> s_TakenCarried = IdsMinus(p_Taken, s_TakenLost);
+
+    std::vector<std::string> s_Kept = p_Saved;
+    s_Kept.insert(s_Kept.end(), s_TakenCarried.begin(), s_TakenCarried.end());
+
+    ExitToolsRestore s_Restore;
+    s_Restore.tools = IdsMinus(p_Departure, s_Kept);
+    s_Restore.takenCarried = s_TakenCarried.size();
+    // The lost taken tools that are in the push back (as multisets).
+    s_Restore.takenPushedBack = s_TakenLost.size() - IdsMinus(s_TakenLost, s_Restore.tools).size();
     return s_Restore;
 }
 

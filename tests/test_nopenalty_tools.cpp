@@ -37,25 +37,86 @@ TEST_CASE("tools: JsonStringArray reads one key's string array") {
     CHECK_FALSE(np::JsonStringArray(R"({"TransientItems":"a"})", "TransientItems").has_value());
 }
 
-// The tools to put back: the departure list minus what the exit saved and
-// minus what another mod took off during the mission (tools handed to 47),
+TEST_CASE("tools: IdsMinus is a multiset difference in the first list's order") {
+    const std::string a(kA), b(kB), c(kC);
+
+    CHECK(np::IdsMinus({a, b, c}, {}) == Ids {a, b, c});
+    CHECK(np::IdsMinus({a, b}, {b, a}).empty());
+    CHECK(np::IdsMinus({a, a, b}, {a}) == Ids {a, b});
+    CHECK(np::IdsMinus({a}, {c}) == Ids {a});
+    CHECK(np::IdsMinus({}, {a}).empty());
+}
+
+// The tools to put back: the departure list minus what the exit saved,
 // counted per id (a tool can be owned more than once), in departure order.
-TEST_CASE("tools: the tools to restore are the departure list minus saved and taken") {
+TEST_CASE("tools: the tools to restore are the departure list minus saved") {
     const std::string a(kA), b(kB), c(kC);
 
     // Everything cleared: everything back.
-    CHECK(np::ToolsToRestore({a, b, c}, {}, {}) == Ids {a, b, c});
+    CHECK(np::ToolsToRestore({a, b, c}, {}, {}, {}).tools == Ids {a, b, c});
     // Nothing missing.
-    CHECK(np::ToolsToRestore({a, b}, {b, a}, {}).empty());
-    // Another mod gave b to 47 (RemoveRepositoryId): b is not put back.
-    CHECK(np::ToolsToRestore({a, b, c}, {}, {b}) == Ids {a, c});
+    CHECK(np::ToolsToRestore({a, b}, {b, a}, {}, {}).tools.empty());
     // Duplicates count.
-    CHECK(np::ToolsToRestore({a, a, b}, {a}, {}) == Ids {a, b});
-    CHECK(np::ToolsToRestore({a, a}, {}, {a}) == Ids {a});
+    CHECK(np::ToolsToRestore({a, a, b}, {a}, {}, {}).tools == Ids {a, b});
     // Saved ids not in the departure list change nothing.
-    CHECK(np::ToolsToRestore({a}, {c}, {}) == Ids {a});
+    CHECK(np::ToolsToRestore({a}, {c}, {}, {}).tools == Ids {a});
     // No departure list: nothing.
-    CHECK(np::ToolsToRestore({}, {}, {}).empty());
+    CHECK(np::ToolsToRestore({}, {}, {}, {}).tools.empty());
+    // Carried ids that no mod took change nothing.
+    CHECK(np::ToolsToRestore({a, b}, {a}, {}, {b}).tools == Ids {b});
+}
+
+// A tool another mod took off "Transient items" during the mission (handed to
+// 47, e.g. by FreelancerRandomizer) is lost on an armed exit too: its save has
+// no InventoryItems, so the carried gear stays as it was at departure. It is
+// left alone only when the exit's InventoryItems holds it (carried out).
+TEST_CASE("tools: tools a mod took are pushed back unless the exit carried them out") {
+    const std::string a(kA), b(kB), c(kC);
+
+    // The real case: 49 listed, b handed to 47 and removed, the exit saved the
+    // other 48 and no InventoryItems.
+    np::ExitToolsRestore r = np::ToolsToRestore({a, b, c}, {a, c}, {b}, {});
+    CHECK(r.tools == Ids {b});
+    CHECK(r.takenPushedBack == 1);
+    CHECK(r.takenCarried == 0);
+
+    // Everything cleared as well: all back, b counted once as taken.
+    r = np::ToolsToRestore({a, b, c}, {}, {b}, {});
+    CHECK(r.tools == Ids {a, b, c});
+    CHECK(r.takenPushedBack == 1);
+
+    // The exit saved InventoryItems holding b: carried out, not pushed back.
+    r = np::ToolsToRestore({a, b, c}, {a, c}, {b}, {c, b});
+    CHECK(r.tools.empty());
+    CHECK(r.takenPushedBack == 0);
+    CHECK(r.takenCarried == 1);
+
+    // InventoryItems without b: b is still lost.
+    r = np::ToolsToRestore({a, b, c}, {a, c}, {b}, {c});
+    CHECK(r.tools == Ids {b});
+    CHECK(r.takenPushedBack == 1);
+    CHECK(r.takenCarried == 0);
+
+    // The mod put b back before the exit (the save has it): nothing to do.
+    r = np::ToolsToRestore({a, b}, {a, b}, {b}, {});
+    CHECK(r.tools.empty());
+    CHECK(r.takenPushedBack == 0);
+
+    // Counted per id: two a owned, both taken, one carried out.
+    r = np::ToolsToRestore({a, a, b}, {b}, {a, a}, {a});
+    CHECK(r.tools == Ids {a});
+    CHECK(r.takenPushedBack == 1);
+    CHECK(r.takenCarried == 1);
+
+    // Two a owned, one taken, both lost: both back, one of them taken.
+    r = np::ToolsToRestore({a, a}, {}, {a}, {});
+    CHECK(r.tools == Ids {a, a});
+    CHECK(r.takenPushedBack == 1);
+
+    // A taken id not in the departure list is not pushed back.
+    r = np::ToolsToRestore({a}, {a}, {c}, {});
+    CHECK(r.tools.empty());
+    CHECK(r.takenPushedBack == 0);
 }
 
 // The departure list is the "Transient items" list as the mission scene
