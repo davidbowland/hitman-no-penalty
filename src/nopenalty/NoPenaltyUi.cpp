@@ -15,6 +15,7 @@
 #include <exception>
 #include <string>
 #include <string_view>
+#include <vector>
 
 using np::Log;
 using np::LogError;
@@ -54,7 +55,8 @@ const std::string kNoStatus;
 constexpr ImVec4 kPendingColor = kAmberColor;
 
 // A notice card on the right of the screen, drawn over everything (no window, so nothing to click). The icon
-// sits beside the title's first line; the title and text wrap to the card.
+// sits beside the title's first line; the title and text wrap to the card at spaces. An empty body draws a
+// title-only card.
 void DrawNoticeCard(ImU32 p_Tone, const char* p_Icon, std::string_view p_Title, std::string_view p_Body) {
     ImFont* s_Font = ImGui::GetFont();
     const float s_Base = ImGui::GetFontSize();
@@ -71,13 +73,16 @@ void DrawNoticeCard(ImU32 p_Tone, const char* p_Icon, std::string_view p_Title, 
     const float s_IconWidth = s_Font->CalcTextSizeA(s_TitleSize, FLT_MAX, 0.0f, p_Icon).x;
     const float s_TextWidth = std::max(s_Width - s_Bar - 2.0f * s_PadX, 1.0f);
     const float s_TitleWidth = std::max(s_TextWidth - s_IconWidth - s_Gap, 1.0f);
-    const char* s_Title = p_Title.data();
-    const char* s_TitleEnd = s_Title + p_Title.size();
-    const char* s_Body = p_Body.data();
-    const char* s_BodyEnd = s_Body + p_Body.size();
-    const float s_TitleHeight = s_Font->CalcTextSizeA(s_TitleSize, FLT_MAX, s_TitleWidth, s_Title, s_TitleEnd).y;
-    const float s_BodyHeight = s_Font->CalcTextSizeA(s_BodySize, FLT_MAX, s_TextWidth, s_Body, s_BodyEnd).y;
-    const float s_Between = std::round(s_BodySize * 0.3f);
+    // Broken at spaces only (np::WrapLinesForFont): AddText's own wrap width can split a word.
+    const std::vector<std::string_view> s_TitleLines = np::WrapLinesForFont(s_Font, s_TitleSize, p_Title, s_TitleWidth);
+    std::vector<std::string_view> s_BodyLines;
+
+    if (!p_Body.empty())
+        s_BodyLines = np::WrapLinesForFont(s_Font, s_BodySize, p_Body, s_TextWidth);
+
+    const float s_TitleHeight = s_TitleSize * static_cast<float>(s_TitleLines.size());
+    const float s_BodyHeight = s_BodySize * static_cast<float>(s_BodyLines.size());
+    const float s_Between = s_BodyLines.empty() ? 0.0f : std::round(s_BodySize * 0.3f);
 
     const ImVec2 s_Min(std::round(s_Viewport->Pos.x + s_Viewport->Size.x - s_Margin - s_Width),
                        std::round(s_Viewport->Pos.y + s_Viewport->Size.y * kCardTop));
@@ -93,10 +98,10 @@ void DrawNoticeCard(ImU32 p_Tone, const char* p_Icon, std::string_view p_Title, 
     const float s_TextX = s_Min.x + s_Bar + s_PadX;
     const float s_TitleY = s_Min.y + s_PadY;
     s_DrawList->AddText(s_Font, s_TitleSize, ImVec2(s_TextX, s_TitleY), p_Tone, p_Icon);
-    s_DrawList->AddText(s_Font, s_TitleSize, ImVec2(s_TextX + s_IconWidth + s_Gap, s_TitleY), p_Tone, s_Title,
-                        s_TitleEnd, s_TitleWidth);
-    s_DrawList->AddText(s_Font, s_BodySize, ImVec2(s_TextX, s_TitleY + s_TitleHeight + s_Between), kCardText, s_Body,
-                        s_BodyEnd, s_TextWidth);
+    np::AddTextLines(s_DrawList, s_Font, s_TitleSize, ImVec2(s_TextX + s_IconWidth + s_Gap, s_TitleY), p_Tone,
+                     s_TitleLines);
+    np::AddTextLines(s_DrawList, s_Font, s_BodySize, ImVec2(s_TextX, s_TitleY + s_TitleHeight + s_Between), kCardText,
+                     s_BodyLines);
 }
 
 // A box with a p_Color bar down its left edge and a faint tint of it, around what p_Draw draws. p_Draw gets the
