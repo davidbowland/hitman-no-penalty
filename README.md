@@ -4,9 +4,11 @@
 
 A [ZHMModSDK](https://github.com/OrfeasZ/ZHMModSDK) mod for HITMAN World of Assassination's Freelancer mode.
 
-Failing, quitting and restarting are less punishing. Every feature is optional.
+Keep your merces and gear after failing, quitting, or restarting. Restart any mission directly from the pause menu or automatically restart the mission if 47 dies, both without penalty. One-click updater included, so you're always current.
 
 ## Features
+
+Turn each feature on or off in the in-game menu. The first two take effect after you restart the game.
 
 - Skip straight from the main menu to the safehouse
 - Restart from the pause menu
@@ -16,8 +18,6 @@ Failing, quitting and restarting are less punishing. Every feature is optional.
 - Auto-restart when 47 dies
 - Auto-restart when a hardcore prestige objective fails
 - Showdown warning: dying or exiting still ends the campaign
-
-Turn each one on or off in the in-game menu. The first two take effect after you restart the game.
 
 **Showdowns** still end your campaign if you die or exit early. Restart from the pause menu still works.
 
@@ -72,11 +72,11 @@ scripts/package.sh    # make the player zip and manifest.json in build/
 - `NP_SANITIZE=address,undefined scripts/test.sh`: run the tests under ASan and UBSan.
 - `NP_SANITIZE=thread scripts/test.sh`: run the tests under TSan.
 - `NP_DWARF=OFF scripts/build.sh`: leave out DWARF debug info. It's on by default, for GDB under Proton. Release builds leave it out.
-- `DOCKER_CPUS=<n>`: CPUs for the container. The default is two thirds of Docker's.
+- `DOCKER_CPUS=<n>`: CPUs for the container. The default is two-thirds of Docker's.
 
 ### The Docker lock
 
-`test.sh`, `build.sh` and `format.sh` share one machine-wide lock with other HITMAN mod checkouts, so only one runs at a time. To hold the lock across several commands, wrap them in `scripts/locked.sh`:
+`test.sh`, `build.sh`, and `format.sh` share one machine-wide lock with other HITMAN mod checkouts, so only one runs at a time. To hold the lock across several commands, wrap them in `scripts/locked.sh`:
 
 ```sh
 scripts/locked.sh bash -c 'scripts/format.sh && scripts/build.sh'
@@ -104,11 +104,11 @@ GitHub Actions (`.github/workflows/pipeline.yaml`) runs on every push. It:
 1. runs the tests, plain and under the sanitizers;
 2. builds and packages the DLL;
 3. checks the formatting;
-4. uploads the DLL, PDB, zip and `manifest.json` as build artifacts.
+4. uploads the DLL, PDB, zip, and `manifest.json` as build artifacts.
 
 A newer push cancels an older run, except on `main`, where runs wait their turn.
 
-A push to `main` also makes a release. It publishes the version `CMakeLists.txt` sets as a GitHub Release tagged `v<version>`, with all four files. The in-game updater reads that release's `manifest.json`. Then it commits the next minor version to `main`.
+A push to `main` also makes a release. It publishes the version `CMakeLists.txt` sets as a GitHub Release tagged `v<version>`, with all four files. Then it commits the next minor version to `main`. The in-game updater reads that release's `manifest.json`.
 
 To choose the email its version commits use, set a `GIT_EMAIL` repository secret. The default is the GitHub Actions bot's.
 
