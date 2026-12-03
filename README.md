@@ -110,7 +110,7 @@ A newer push cancels an older run, except on `main`, where runs wait their turn.
 
 A push to `main` also makes a release. It publishes the version `CMakeLists.txt` sets as a GitHub Release tagged `v<version>`, with all four files. The in-game updater reads that release's `manifest.json`. Then it commits the next minor version to `main`.
 
-The release job needs a `GIT_EMAIL` repository secret: the email its version commits use.
+To choose the email its version commits use, set a `GIT_EMAIL` repository secret. The default is the GitHub Actions bot's.
 
 ## License
 

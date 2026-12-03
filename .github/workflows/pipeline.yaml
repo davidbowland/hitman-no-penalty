@@ -125,7 +125,7 @@ jobs:
         env:
           GIT_EMAIL: ${{ secrets.GIT_EMAIL }}
         run: |
-          git config --local user.email "${GIT_EMAIL}"
+          git config --local user.email "${GIT_EMAIL:-41898282+github-actions[bot]@users.noreply.github.com}"
           git config --local user.name "github-actions[bot]"
 
       # A push with the workflow's token starts no new run.
