@@ -152,6 +152,31 @@ std::string Megabytes(uint64_t p_Bytes) {
 
 // Rows are drawn in this order, so each heading's rows stay together.
 const std::array<NoPenalty::NpSetting, 16> NoPenalty::kNpSettings {{
+    // The Updates section's: the top of Settings, with no heading.
+    {"check_for_updates",
+     nullptr,
+     "Check for updates",
+     "Each time the game starts (and when you turn this on), NoPenalty asks GitHub whether a newer version is out. "
+     "If one is, it tells you on your first safehouse visit and at the top of this window, where you can install "
+     "it. Nothing is downloaded unless you choose to update or turn on \"Install updates automatically\".",
+     true,
+     true,
+     13,
+     &NoPenalty::m_CheckForUpdates,
+     {},
+     NpSection::Updates},
+    {"auto_update",
+     nullptr,
+     "Install updates automatically",
+     "When the game starts and a newer version is out, NoPenalty downloads and installs it. The new version runs "
+     "from the next time you start the game. Turning this on installs an update that's waiting.",
+     false,
+     true,
+     14,
+     &NoPenalty::m_AutoUpdate,
+     {},
+     NpSection::Updates,
+     "check_for_updates"},
     {"freelancer_straight_to_safehouse", "Main menu", "Freelancer goes straight to the safehouse",
      "Choosing Freelancer on the main menu takes you straight to the safehouse, without the Freelancer page (the "
      "planning screen shows for a moment and starts by itself). Freelancer under Game Modes still opens the "
@@ -196,16 +221,6 @@ const std::array<NoPenalty::NpSetting, 16> NoPenalty::kNpSettings {{
      "Aborting a Freelancer campaign at the safehouse no longer takes away your Freelancer tools or merces, so "
      "aborting is free. The campaign still ends, and you can start a new one.",
      true, true, 4, &NoPenalty::m_KeepOnAbort},
-    {"check_for_updates", "Updates", "Check for updates",
-     "Each time the game starts (and when you turn this on), NoPenalty asks GitHub whether a newer version is out. "
-     "If one is, it tells you on your first safehouse visit and at the top of this window, where you can install "
-     "it. Nothing is downloaded unless you choose to update or turn on \"Install updates automatically\".",
-     true, true, 13, &NoPenalty::m_CheckForUpdates},
-    {"auto_update", "Updates", "Install updates automatically",
-     "When the game starts and a newer version is out, NoPenalty downloads and installs it. The new version runs "
-     "from the next time you start the game. Turning this on installs an update that's waiting. Needs \"Check for "
-     "updates\" on.",
-     false, true, 14, &NoPenalty::m_AutoUpdate},
     // The log switches: np::LogTopicKey's keys (NpLogTopics.h). The Logs section's, in alphabetical order of label.
     {"log_quick_start", nullptr, "Log: Freelancer shortcut",
      "Writes how \"Freelancer goes straight to the safehouse\" was set up to the log file, for troubleshooting: "
@@ -479,6 +494,9 @@ void NoPenalty::DrawSettingsSection() {
     // A heading, not a fold: this is the window's main content.
     ImGui::SeparatorText("Settings");
     np::WrappedTextAvail("Changes save at once. Tap " ICON_MD_HELP_OUTLINE " for what a setting does.");
+    np::WrappedTextAvail(fmt::format("You're running NoPenalty {}.", np::VersionText(m_Version)),
+                         &ImGui::GetStyle().Colors[ImGuiCol_TextDisabled]);
+    DrawSettingRows(NpSection::Updates);
     // A quiet amber box, so it doesn't read as more boilerplate.
     Callout(kAmberColor, [](float p_Width) {
         ImGui::TextColored(kAmberColor, ICON_MD_WARNING_AMBER);
@@ -539,6 +557,20 @@ void NoPenalty::DrawSettingRows(NpSection p_Section) {
         // What the running mod uses: live settings follow the checkbox, the others what was read at start.
         const bool s_Running = s_Setting.live || !s_Setting.value ? s_On : (this->*s_Setting.value).load();
         ImGui::PushID(s_Setting.key.data(), s_Setting.key.data() + s_Setting.key.size());
+
+        // A setting that needs another switch sits indented under it, and is disabled while that switch is off.
+        const auto s_ParentRow = std::ranges::find(kNpSettings, s_Setting.parent, &NpSetting::key);
+        const NpSetting* s_Parent =
+            s_Setting.parent.empty() || s_ParentRow == kNpSettings.end() ? nullptr : &*s_ParentRow;
+        bool s_ParentOn = true;
+
+        if (s_Parent) {
+            const auto s_ParentIt = m_SettingValues.find(s_Parent->key);
+            s_ParentOn = s_ParentIt != m_SettingValues.end() ? s_ParentIt->second : s_Parent->def;
+            ImGui::Indent();
+        }
+
+        ImGui::BeginDisabled(!s_ParentOn);
 
         // The checkbox's own label when it fits on the line with the marks after it; otherwise a separate label,
         // wrapped at spaces, so it is never cut off.
@@ -602,6 +634,7 @@ void NoPenalty::DrawSettingRows(NpSection p_Section) {
                 s_Setting.live ? "" : "; applies at the next game start");
         }
 
+        ImGui::EndDisabled();
         ImGui::SameLine();
         ImGui::TextDisabled(ICON_MD_HELP_OUTLINE);
 
@@ -612,6 +645,10 @@ void NoPenalty::DrawSettingRows(NpSection p_Section) {
             np::WrappedText(s_Setting.label, s_Width);
             ImGui::Separator();
             np::WrappedText(s_Setting.help, s_Width);
+
+            if (s_Parent)
+                np::WrappedText(fmt::format("Only with \"{}\" on.", s_Parent->label), s_Width);
+
             np::WrappedText(s_Setting.def ? "Default: on" : "Default: off", s_Width);
             np::WrappedText(s_Setting.live ? "A change takes effect at once."
                                            : "A change takes effect after restarting the game.",
@@ -640,6 +677,9 @@ void NoPenalty::DrawSettingRows(NpSection p_Section) {
             np::WrappedTextAvail(s_Took, &s_Style.Colors[ImGuiCol_TextDisabled]);
             ImGui::Unindent(s_Indent);
         }
+
+        if (s_Parent)
+            ImGui::Unindent();
 
         ImGui::PopID();
     }

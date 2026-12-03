@@ -99,8 +99,9 @@ private:
                           IPackageManager::EPartitionType type, int32_t patchLevel);
     DECLARE_PLUGIN_DETOUR(NoPenalty, void, ZHttpResultDynamicObject_OnBufferReady, ZHttpResultDynamicObject* th);
 
-    // The overlay section a setting is shown in.
-    enum class NpSection : uint8_t { Settings, Logs, Testing };
+    // The overlay section a setting is shown in. Updates: the top of the Settings section, under the version and
+    // above the showdown warning.
+    enum class NpSection : uint8_t { Updates, Settings, Logs, Testing };
 
     // One [settings] key. kNpSettings (NoPenaltyUi.cpp) is the single list: Init reads them in `read` order within
     // each of its passes and the overlay's Settings, Logs and Testing tools sections show them. A live setting
@@ -108,7 +109,7 @@ private:
     // the log file.
     struct NpSetting {
         std::string_view key;
-        const char* group; // The Settings section's heading above it; log ones have none.
+        const char* group; // The Settings section's heading above it; update and log ones have none.
         const char* label;
         const char* help;
         bool def;
@@ -117,6 +118,8 @@ private:
         std::atomic<bool> NoPenalty::* value = nullptr; // what it sets (none for log ones)
         std::optional<np::LogTopic> topic {};           // a log switch's topic
         NpSection section = NpSection::Settings;
+        // The switch this setting needs on (drawn indented under it, disabled while it is off), or empty.
+        std::string_view parent {};
     };
     static const std::array<NpSetting, 16> kNpSettings;
 
