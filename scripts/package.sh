@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Packs build/NoPenalty.dll into build/NoPenalty-<version>.zip for players: a Retail/mods
 # folder to copy into the game's folder, and install steps (packaging/INSTALL.txt). Also
-# writes build/manifest.json, which the mod's updater reads from the newest release: the
+# writes build/manifest.json, which the mod's updater reads from its channel's release: the
 # version, the oldest ZHMModSDK it runs on (the DevPkg it was built against), and the DLL's
 # size and SHA-256. The version is the one CMakeLists.txt sets (scripts/version.sh). Run
 # after scripts/build.sh; needs zip.

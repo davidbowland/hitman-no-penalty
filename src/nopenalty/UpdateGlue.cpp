@@ -26,8 +26,6 @@ using namespace npglue;
 namespace {
 
 constexpr std::string_view kReleases = "https://github.com/davidbowland/hitman-no-penalty/releases";
-// The newest release's manifest. GitHub's "latest" skips drafts and pre-releases.
-constexpr std::string_view kManifestPath = "/latest/download/manifest.json";
 constexpr const wchar_t* kUserAgent = L"NoPenalty-updater";
 // WinHttpSetTimeouts: name resolution, connect, send, and each receive.
 constexpr int kResolveMs = 10'000;
@@ -57,6 +55,12 @@ struct HttpResult {
     std::string body;
     std::string error; // for the log
 };
+
+// The channel's ini value ("stable", "beta"), for the log.
+std::string_view ChannelName(np::UpdateChannel p_Channel) {
+    const size_t s_Index = static_cast<size_t>(p_Channel);
+    return np::kUpdateChannels[s_Index < np::kUpdateChannels.size() ? s_Index : 0].value;
+}
 
 std::string LastErrorText(std::string_view p_Step) {
     return fmt::format("{} failed (error {})", p_Step, GetLastError());
@@ -274,9 +278,10 @@ void NoPenalty::InitUpdates(bool p_ExistingInstall) {
     const std::filesystem::path s_Dll = np::ModFile();
     const int s_Removed = s_Dll.empty() ? 0 : np::RemoveUpdateLeftovers(s_Dll);
 
-    Log("updates: NoPenalty {}, ZHMModSDK {}, last version seen {}{}{}", np::VersionText(m_Version), // always: updates
-        m_SdkVersion ? np::VersionText(*m_SdkVersion) : "unknown",
+    Log("updates: NoPenalty {}, ZHMModSDK {}, last version seen {}, channel {}{}{}", // always: updates
+        np::VersionText(m_Version), m_SdkVersion ? np::VersionText(*m_SdkVersion) : "unknown",
         s_Stored ? *s_Stored : (p_ExistingInstall ? "none (an older install)" : "none (a new install)"),
+        ChannelName(static_cast<np::UpdateChannel>(m_UpdateChannel.load())),
         m_JustUpdated ? "; announcing the update" : "",
         s_Removed ? fmt::format("; deleted {} file(s) left by the last update", s_Removed) : "");
 
@@ -340,11 +345,30 @@ NoPenalty::UpdateShared NoPenalty::UpdateSnapshot() {
 void NoPenalty::RunUpdateCheck(const std::stop_token& p_Stop) {
     SetUpdateStatus(np::UpdateStatus::Checking);
 
-    const std::string s_Url = fmt::format("{}{}", kReleases, kManifestPath);
-    const HttpResult s_Response = HttpGet(s_Url, np::kMaxManifestBytes, nullptr, nullptr, p_Stop);
+    // A channel changed while the manifest downloads is checked instead, so the result always matches the
+    // dropdown.
+    uint8_t s_Asked = m_UpdateChannel.load();
+    HttpResult s_Response;
+
+    while (true) {
+        const std::string s_Url =
+            fmt::format("{}{}", kReleases, np::ManifestPath(static_cast<np::UpdateChannel>(s_Asked)));
+        s_Response = HttpGet(s_Url, np::kMaxManifestBytes, nullptr, nullptr, p_Stop);
+        const uint8_t s_Now = m_UpdateChannel.load();
+
+        if (s_Now == s_Asked || p_Stop.stop_requested())
+            break;
+
+        s_Asked = s_Now;
+        Log("updates: the channel changed during the check; checking the {} channel", // always: updates
+            ChannelName(static_cast<np::UpdateChannel>(s_Asked)));
+    }
+
+    const std::string_view s_ChannelName = ChannelName(static_cast<np::UpdateChannel>(s_Asked));
 
     if (!s_Response.ok) {
-        Log("updates: couldn't check for updates: {}", s_Response.error); // always: updates
+        Log("updates: couldn't check the {} channel for updates: {}", s_ChannelName, // always: updates
+            s_Response.error);
         SetUpdateStatus(np::UpdateStatus::CheckFailed);
         return;
     }
@@ -353,9 +377,15 @@ void NoPenalty::RunUpdateCheck(const std::stop_token& p_Stop) {
     const std::optional<np::UpdateManifest> s_Release = np::ParseUpdateManifest(s_Response.body, &s_Why);
 
     if (!s_Release) {
-        LogError("updates: the newest release's manifest is unreadable: {}", s_Why);
+        LogError("updates: the {} channel's manifest is unreadable: {}", s_ChannelName, s_Why);
         SetUpdateStatus(np::UpdateStatus::CheckFailed);
         return;
+    }
+
+    // A channel changed since the download: start over on it rather than offer or install the old one's release.
+    if (m_UpdateChannel.load() != s_Asked && !p_Stop.stop_requested()) {
+        Log("updates: the channel changed during the check; checking again"); // always: updates
+        return RunUpdateCheck(p_Stop);
     }
 
     {
@@ -367,13 +397,14 @@ void NoPenalty::RunUpdateCheck(const std::stop_token& p_Stop) {
 
     switch (np::DecideUpdate(m_CheckVersion, *s_Release, m_SdkVersion)) {
         case np::UpdateOffer::UpToDate:
-            Log("updates: up to date (the newest release is {})", s_Newest); // always: updates
+            Log("updates: up to date on the {} channel (the newest release is {})", s_ChannelName, // always: updates
+                s_Newest);
             SetUpdateStatus(np::UpdateStatus::UpToDate);
             return;
 
         case np::UpdateOffer::NeedsSdk:
-            Log("updates: {} is out but needs ZHMModSDK {} or newer", s_Newest, // always: updates
-                np::VersionText(s_Release->minSdk));
+            Log("updates: {} is out on the {} channel but needs ZHMModSDK {} or newer", // always: updates
+                s_Newest, s_ChannelName, np::VersionText(s_Release->minSdk));
             SetUpdateStatus(np::UpdateStatus::NeedsSdk);
             return;
 
@@ -381,12 +412,13 @@ void NoPenalty::RunUpdateCheck(const std::stop_token& p_Stop) {
     }
 
     if (!m_AutoUpdate.load()) {
-        Log("updates: {} is out", s_Newest); // always: updates
+        Log("updates: {} is out on the {} channel", s_Newest, s_ChannelName); // always: updates
         SetUpdateStatus(np::UpdateStatus::Available);
         return;
     }
 
-    Log("updates: {} is out; installing it (auto_update is on)", s_Newest); // always: updates
+    Log("updates: {} is out on the {} channel; installing it (auto_update is on)", // always: updates
+        s_Newest, s_ChannelName);
     RunUpdateInstall(p_Stop);
 }
 

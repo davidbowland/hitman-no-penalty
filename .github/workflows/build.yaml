@@ -1,0 +1,91 @@
+name: Build
+
+# Tests, builds and packages a commit, and uploads the DLL, the PDB, the player package and the
+# update manifest as artifacts. The push pipeline and "Release minor" both call it.
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: The commit to build; empty builds the caller's commit.
+        type: string
+        default: ""
+
+# Actions are pinned to commits (the tag each one was at is in the comment).
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Test, build and package
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      # The scripts fetch the DevPkg themselves. The first step builds the Docker image from
+      # scratch (no layer cache between runs, so it downloads the Windows SDK every time);
+      # the later steps reuse that image.
+      - name: Run unit tests
+        run: scripts/test.sh
+
+      # GCC 13's TSan and ASan crash on runner kernels that use 32 bits of mmap ASLR entropy.
+      - name: Lower ASLR entropy for the sanitizers
+        run: sudo sysctl -w vm.mmap_rnd_bits=28
+
+      # test.sh sets UBSAN_OPTIONS (halt_on_error, print_stacktrace).
+      - name: Run unit tests (address and undefined behavior sanitizers)
+        run: scripts/test.sh
+        env:
+          NP_SANITIZE: address,undefined
+
+      - name: Run unit tests (thread sanitizer)
+        run: scripts/test.sh
+        env:
+          NP_SANITIZE: thread
+
+      # No DWARF in the release DLL; its debug info is in NoPenalty.pdb.
+      - name: Build the DLL
+        run: scripts/build.sh
+        env:
+          NP_DWARF: "OFF"
+
+      # The players' download (Retail/mods/NoPenalty.dll and install steps) and the updater's
+      # manifest.json.
+      - name: Package for players
+        run: scripts/package.sh
+
+      # After the build, so a formatting failure doesn't hide the test and build results.
+      - name: Check formatting
+        run: scripts/format.sh --check
+
+      - name: Upload NoPenalty.dll
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: NoPenalty
+          path: build/NoPenalty.dll
+          if-no-files-found: error
+
+      - name: Upload the player package
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: NoPenalty-package
+          path: build/NoPenalty-*.zip
+          if-no-files-found: error
+
+      - name: Upload the update manifest
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: NoPenalty-manifest
+          path: build/manifest.json
+          if-no-files-found: error
+
+      - name: Upload NoPenalty.pdb
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: NoPenalty-pdb
+          path: build/NoPenalty.pdb
+          if-no-files-found: error

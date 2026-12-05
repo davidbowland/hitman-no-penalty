@@ -1,0 +1,120 @@
+name: Release minor
+
+# Started by hand (Actions > "Release minor" > "Run workflow") on main. Commits the next minor
+# version (or reuses an X.Y.0 version main already says), builds that commit, and publishes it as
+# the stable release marked Latest. Then it points the beta-channel release at the newest release
+# and commits the first patch version (X.Y.1).
+on: workflow_dispatch
+
+# Read-only by default; prepare and release write. Actions are pinned to commits (the tag each
+# one was at is in the comment).
+permissions:
+  contents: read
+
+# One run at a time, and a push can't cancel one that's waiting. The push pipeline is in another
+# group: release.sh's checks and the bump's retries handle runs that overlap.
+concurrency:
+  group: release-minor
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Commit the minor version
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.version.outputs.sha }}
+    steps:
+      - name: Require main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Run \"Release minor\" on main, not ${GITHUB_REF}"
+          exit 1
+
+      - name: Checkout main
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: main
+
+      - name: Set git name and email
+        env:
+          GIT_EMAIL: ${{ secrets.GIT_EMAIL }}
+        run: |
+          git config --local user.email "${GIT_EMAIL:-41898282+github-actions[bot]@users.noreply.github.com}"
+          git config --local user.name "github-actions[bot]"
+
+      # An X.Y.0 version on main is a manual major bump, or this version from an earlier run that
+      # failed, so that commit is released as is. Otherwise the next minor version is committed;
+      # a push rejected because main moved fetches and recomputes from the new tip. A push with
+      # the workflow's token starts no new run.
+      - name: Commit the next minor version
+        id: version
+        run: |
+          for attempt in 1 2 3; do
+            git fetch --quiet origin main
+            git checkout --quiet --detach origin/main
+            version="$(scripts/version.sh)"
+            case "${version}" in
+              *.*.0)
+                echo "main already says ${version}; releasing it as is"
+                echo "sha=$(git rev-parse HEAD)" >> "${GITHUB_OUTPUT}"
+                exit 0
+                ;;
+            esac
+            next="$(scripts/version.sh --next-minor)"
+            scripts/version.sh --set "${next}"
+            git commit --quiet -am "${next}"
+            if git push origin HEAD:main; then
+              echo "sha=$(git rev-parse HEAD)" >> "${GITHUB_OUTPUT}"
+              exit 0
+            fi
+            echo "push of ${next} rejected (try ${attempt} of 3)"
+          done
+          echo "::error::couldn't push ${next} to main"
+          exit 1
+
+  build:
+    name: Test, build and package
+    needs: [prepare]
+    uses: ./.github/workflows/build.yaml
+    with:
+      ref: ${{ needs.prepare.outputs.sha }}
+
+  release:
+    name: Release and bump the version number
+    needs: [prepare, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      # Full history, so release.sh sees every tag and can compare versions.
+      - name: Checkout the release commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          fetch-depth: 0
+
+      - name: Download the build
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: NoPenalty*
+          path: release
+          merge-multiple: true
+
+      - name: Set git name and email
+        env:
+          GIT_EMAIL: ${{ secrets.GIT_EMAIL }}
+        run: |
+          git config --local user.email "${GIT_EMAIL:-41898282+github-actions[bot]@users.noreply.github.com}"
+          git config --local user.name "github-actions[bot]"
+
+      # release.sh skips what an earlier run already did, so "Re-run failed jobs" finishes the
+      # rest without publishing twice.
+      - name: Publish the stable release and bump the version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.prepare.outputs.sha }}
+        run: scripts/release.sh --stable "${SHA}"

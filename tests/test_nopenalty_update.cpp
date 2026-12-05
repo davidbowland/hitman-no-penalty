@@ -171,6 +171,23 @@ TEST_CASE("update: DecideUpdate offers only a newer release the SDK can run") {
     CHECK(np::DecideUpdate(s_Current, Release({1, 4, 0}, {9, 0, 0}), Version {4, 2, 1}) == np::UpdateOffer::UpToDate);
 }
 
+TEST_CASE("update: ManifestPath picks each channel's manifest") {
+    CHECK(np::ManifestPath(np::UpdateChannel::Stable) == "/latest/download/manifest.json");
+    CHECK(np::ManifestPath(np::UpdateChannel::Beta) == "/download/beta-channel/manifest.json");
+    CHECK(np::ManifestPath(static_cast<np::UpdateChannel>(7)) == "/latest/download/manifest.json");
+}
+
+TEST_CASE("update: ChoiceIndex finds an update channel, ignoring case and surrounding spaces") {
+    CHECK(np::ChoiceIndex(np::kUpdateChannels, "stable") == 0u);
+    CHECK(np::ChoiceIndex(np::kUpdateChannels, "beta") == 1u);
+    CHECK(np::ChoiceIndex(np::kUpdateChannels, " Beta\t") == 1u);
+    CHECK(np::ChoiceIndex(np::kUpdateChannels, "STABLE\r") == 0u);
+    CHECK(np::ChoiceIndex(np::kUpdateChannels, "") == std::nullopt);
+    CHECK(np::ChoiceIndex(np::kUpdateChannels, "nightly") == std::nullopt);
+    CHECK(np::ChoiceIndex(np::kUpdateChannels, "be ta") == std::nullopt);
+    CHECK(np::ChoiceIndex({}, "stable") == std::nullopt);
+}
+
 TEST_CASE("update: HexDigest writes lower-case hex") {
     const std::array<uint8_t, 4> s_Digest {0x00, 0x0f, 0xa5, 0xff};
     CHECK(np::HexDigest(s_Digest) == "000fa5ff");

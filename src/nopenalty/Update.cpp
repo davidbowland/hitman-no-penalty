@@ -1,5 +1,7 @@
 #include "Update.h"
 
+#include "Text.h"
+
 #include <cctype>
 #include <cwctype>
 #include <chrono>
@@ -216,6 +218,25 @@ std::optional<Version> ParseVersion(std::string_view p_Text) {
 std::string VersionText(const Version& p_Version) {
     return std::to_string(p_Version.major) + "." + std::to_string(p_Version.minor) + "." +
            std::to_string(p_Version.patch);
+}
+
+std::optional<size_t> ChoiceIndex(std::span<const SettingChoice> p_Choices, std::string_view p_Text) {
+    const std::string s_Text = ToLower(Trim(p_Text));
+
+    for (size_t i = 0; i < p_Choices.size(); ++i) {
+        if (ToLower(p_Choices[i].value) == s_Text)
+            return i;
+    }
+
+    return std::nullopt;
+}
+
+std::string_view ManifestPath(UpdateChannel p_Channel) {
+    // GitHub's "latest" skips drafts and pre-releases; beta-channel holds the newest release's manifest.
+    if (p_Channel == UpdateChannel::Beta)
+        return "/download/beta-channel/manifest.json";
+
+    return "/latest/download/manifest.json";
 }
 
 std::optional<UpdateManifest> ParseUpdateManifest(std::string_view p_Json, std::string* p_Error) {

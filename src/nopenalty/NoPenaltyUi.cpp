@@ -13,6 +13,8 @@
 #include <cfloat>
 #include <cmath>
 #include <exception>
+#include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -151,7 +153,7 @@ std::string Megabytes(uint64_t p_Bytes) {
 } // namespace
 
 // Rows are drawn in this order, so each heading's rows stay together.
-const std::array<NoPenalty::NpSetting, 16> NoPenalty::kNpSettings {{
+const std::array<NoPenalty::NpSetting, 17> NoPenalty::kNpSettings {{
     // The Updates section's: the top of Settings, with no heading.
     {"check_for_updates",
      nullptr,
@@ -165,6 +167,20 @@ const std::array<NoPenalty::NpSetting, 16> NoPenalty::kNpSettings {{
      &NoPenalty::m_CheckForUpdates,
      {},
      NpSection::Updates},
+    {"update_channel",
+     nullptr,
+     "Update channel",
+     "Stable: only full releases, which have had time to be tested. Beta: every change as soon as it's made, for "
+     "fixes and features sooner, with a little more risk.",
+     false,
+     true,
+     14,
+     nullptr,
+     {},
+     NpSection::Updates,
+     "check_for_updates",
+     np::kUpdateChannels,
+     &NoPenalty::m_UpdateChannel},
     {"auto_update",
      nullptr,
      "Install updates automatically",
@@ -172,7 +188,7 @@ const std::array<NoPenalty::NpSetting, 16> NoPenalty::kNpSettings {{
      "from the next time you start the game. Turning this on installs an update that's waiting.",
      false,
      true,
-     14,
+     15,
      &NoPenalty::m_AutoUpdate,
      {},
      NpSection::Updates,
@@ -225,7 +241,7 @@ const std::array<NoPenalty::NpSetting, 16> NoPenalty::kNpSettings {{
     {"log_quick_start", nullptr, "Log: Freelancer shortcut",
      "Writes how \"Freelancer goes straight to the safehouse\" was set up to the log file, for troubleshooting: "
      "the menu file it changes, where the game loads that file from, and whether the server sends its own copy.",
-     true, true, 15, nullptr, np::LogTopic::QuickStart, NpSection::Logs},
+     true, true, 16, nullptr, np::LogTopic::QuickStart, NpSection::Logs},
     {"log_restart", nullptr, "Log: mission restarts",
      "Writes what happens when you use the pause menu's Restart, the restart after a failed "
      "hardcore prestige objective, or the restart when 47 dies to the log file, for troubleshooting.",
@@ -284,6 +300,15 @@ void NoPenalty::OnDrawUI(bool p_HasFocus) {
         np::WrappedTextAvail("This mod is fan-made and not affiliated with or endorsed by IO Interactive. By using it, "
                              "you agree that you are doing so of your own free will and at your own risk.");
         ImGui::Spacing();
+        // On the Steam Deck one tap reaches ImGui as two clicks a few milliseconds apart. A dropdown list open
+        // last frame and closed now (by a choice, or a tap outside it): the rest of that tap must not reach the
+        // row the list covered. Once per frame, before any section draws.
+        m_ComboWasOpen = m_ComboOpen;
+
+        if (m_ComboOpen && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopup))
+            m_SettingsDebounce.Accept(ImGui::GetTime());
+
+        m_ComboOpen = false;
         DrawUpdateSection();
         DrawSettingsSection();
         // A heading like Settings, over the folds most players never open.
@@ -572,66 +597,74 @@ void NoPenalty::DrawSettingRows(NpSection p_Section) {
 
         ImGui::BeginDisabled(!s_ParentOn);
 
-        // The checkbox's own label when it fits on the line with the marks after it; otherwise a separate label,
-        // wrapped at spaces, so it is never cut off.
         const ImGuiStyle& s_Style = ImGui::GetStyle();
-        const float s_Marks =
-            s_Style.ItemSpacing.x + ImGui::CalcTextSize(ICON_MD_HELP_OUTLINE).x +
-            (s_Setting.live ? 0.0f : s_Style.ItemSpacing.x + ImGui::CalcTextSize(ICON_MD_RESTART_ALT " restart").x);
-        const bool s_LabelFits =
-            ImGui::GetFrameHeight() + s_Style.ItemInnerSpacing.x + ImGui::CalcTextSize(s_Setting.label).x + s_Marks <=
-            ImGui::GetContentRegionAvail().x;
-        bool s_Changed = ImGui::Checkbox(s_LabelFits ? s_Setting.label : "##value", &s_On);
-        bool s_Hovered = ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal);
+        bool s_Hovered = false;
 
-        if (!s_LabelFits) {
-            ImGui::SameLine(0.0f, s_Style.ItemInnerSpacing.x);
-            const float s_Room = std::max(ImGui::GetContentRegionAvail().x - s_Marks, ImGui::GetFontSize() * 6.0f);
-            // Its lines are one item, so a tap on any of them counts.
-            np::WrappedText(s_Setting.label, s_Room);
-            s_Hovered = s_Hovered || ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal);
-
-            // A tap on the label (pressed and released on it, no drag) toggles it, as the checkbox's own label does.
-            const ImGuiIO& s_Io = ImGui::GetIO();
-            const ImVec2 s_Press = s_Io.MouseClickedPos[ImGuiMouseButton_Left];
-            const ImVec2 s_Min = ImGui::GetItemRectMin();
-            const ImVec2 s_Max = ImGui::GetItemRectMax();
-
-            if (!s_Changed && ImGui::IsItemHovered() && ImGui::IsMouseReleased(ImGuiMouseButton_Left) &&
-                s_Io.MouseDragMaxDistanceSqr[ImGuiMouseButton_Left] <=
-                    s_Io.MouseDragThreshold * s_Io.MouseDragThreshold &&
-                s_Press.x >= s_Min.x && s_Press.y >= s_Min.y && s_Press.x <= s_Max.x && s_Press.y <= s_Max.y) {
-                s_On = !s_On;
-                s_Changed = true;
-            }
+        if (!s_Setting.choices.empty()) {
+            s_Hovered = DrawSettingChoice(s_Setting);
         }
+        else {
+            // The checkbox's own label when it fits on the line with the marks after it; otherwise a separate label,
+            // wrapped at spaces, so it is never cut off.
+            const float s_Marks =
+                s_Style.ItemSpacing.x + ImGui::CalcTextSize(ICON_MD_HELP_OUTLINE).x +
+                (s_Setting.live ? 0.0f : s_Style.ItemSpacing.x + ImGui::CalcTextSize(ICON_MD_RESTART_ALT " restart").x);
+            const bool s_LabelFits = ImGui::GetFrameHeight() + s_Style.ItemInnerSpacing.x +
+                                         ImGui::CalcTextSize(s_Setting.label).x + s_Marks <=
+                                     ImGui::GetContentRegionAvail().x;
+            bool s_Changed = ImGui::Checkbox(s_LabelFits ? s_Setting.label : "##value", &s_On);
+            s_Hovered = ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal);
 
-        if (s_Changed && m_SettingsDebounce.Accept(ImGui::GetTime())) {
-            SetSettingBool(kSettings, s_Setting.key, s_On);
-            m_SettingValues[std::string(s_Setting.key)] = s_On;
+            if (!s_LabelFits) {
+                ImGui::SameLine(0.0f, s_Style.ItemInnerSpacing.x);
+                const float s_Room = std::max(ImGui::GetContentRegionAvail().x - s_Marks, ImGui::GetFontSize() * 6.0f);
+                // Its lines are one item, so a tap on any of them counts.
+                np::WrappedText(s_Setting.label, s_Room);
+                s_Hovered = s_Hovered || ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal);
 
-            if (s_Setting.live && s_Setting.value)
-                (this->*s_Setting.value).store(s_On);
+                // A tap on the label (pressed and released on it, no drag) toggles it, as the checkbox's own label
+                // does.
+                const ImGuiIO& s_Io = ImGui::GetIO();
+                const ImVec2 s_Press = s_Io.MouseClickedPos[ImGuiMouseButton_Left];
+                const ImVec2 s_Min = ImGui::GetItemRectMin();
+                const ImVec2 s_Max = ImGui::GetItemRectMax();
 
-            if (s_Setting.topic)
-                np::SetLogTopicOn(*s_Setting.topic, s_On);
-
-            // Turning an update setting on acts now rather than at the next game start: Install updates
-            // automatically installs a waiting update (if Check for updates is on), and Check for updates checks.
-            const np::UpdateStatus s_UpdateStatus = UpdateSnapshot().status;
-
-            if (s_On && s_Setting.value == &NoPenalty::m_AutoUpdate && m_CheckForUpdates.load() &&
-                s_UpdateStatus == np::UpdateStatus::Available) {
-                if (StartUpdateWork(true))
-                    Log("updates: auto_update turned on; installing the waiting update"); // always: updates
+                if (!s_Changed && ImGui::IsItemHovered() && ImGui::IsMouseReleased(ImGuiMouseButton_Left) &&
+                    s_Io.MouseDragMaxDistanceSqr[ImGuiMouseButton_Left] <=
+                        s_Io.MouseDragThreshold * s_Io.MouseDragThreshold &&
+                    s_Press.x >= s_Min.x && s_Press.y >= s_Min.y && s_Press.x <= s_Max.x && s_Press.y <= s_Max.y) {
+                    s_On = !s_On;
+                    s_Changed = true;
+                }
             }
-            else if (s_On && s_Setting.value == &NoPenalty::m_CheckForUpdates &&
-                     s_UpdateStatus == np::UpdateStatus::Off) {
-                StartUpdateWork(false);
-            }
 
-            Log("settings: {} = {} (set in the overlay{})", s_Setting.key, s_On, // always: settings
-                s_Setting.live ? "" : "; applies at the next game start");
+            if (s_Changed && m_SettingsDebounce.Accept(ImGui::GetTime())) {
+                SetSettingBool(kSettings, s_Setting.key, s_On);
+                m_SettingValues[std::string(s_Setting.key)] = s_On;
+
+                if (s_Setting.live && s_Setting.value)
+                    (this->*s_Setting.value).store(s_On);
+
+                if (s_Setting.topic)
+                    np::SetLogTopicOn(*s_Setting.topic, s_On);
+
+                // Turning an update setting on acts now rather than at the next game start: Install updates
+                // automatically installs a waiting update (if Check for updates is on), and Check for updates checks.
+                const np::UpdateStatus s_UpdateStatus = UpdateSnapshot().status;
+
+                if (s_On && s_Setting.value == &NoPenalty::m_AutoUpdate && m_CheckForUpdates.load() &&
+                    s_UpdateStatus == np::UpdateStatus::Available) {
+                    if (StartUpdateWork(true))
+                        Log("updates: auto_update turned on; installing the waiting update"); // always: updates
+                }
+                else if (s_On && s_Setting.value == &NoPenalty::m_CheckForUpdates &&
+                         s_UpdateStatus == np::UpdateStatus::Off) {
+                    StartUpdateWork(false);
+                }
+
+                Log("settings: {} = {} (set in the overlay{})", s_Setting.key, s_On, // always: settings
+                    s_Setting.live ? "" : "; applies at the next game start");
+            }
         }
 
         ImGui::EndDisabled();
@@ -649,7 +682,11 @@ void NoPenalty::DrawSettingRows(NpSection p_Section) {
             if (s_Parent)
                 np::WrappedText(fmt::format("Only with \"{}\" on.", s_Parent->label), s_Width);
 
-            np::WrappedText(s_Setting.def ? "Default: on" : "Default: off", s_Width);
+            if (!s_Setting.choices.empty())
+                np::WrappedText(fmt::format("Default: {}", s_Setting.choices[0].label), s_Width);
+            else
+                np::WrappedText(s_Setting.def ? "Default: on" : "Default: off", s_Width);
+
             np::WrappedText(s_Setting.live ? "A change takes effect at once."
                                            : "A change takes effect after restarting the game.",
                             s_Width);
@@ -683,6 +720,86 @@ void NoPenalty::DrawSettingRows(NpSection p_Section) {
 
         ImGui::PopID();
     }
+}
+
+bool NoPenalty::DrawSettingChoice(const NpSetting& p_Setting) {
+    const ImGuiStyle& s_Style = ImGui::GetStyle();
+    const std::span<const np::SettingChoice> s_Choices = p_Setting.choices;
+    const size_t s_Stored = p_Setting.choice ? (this->*p_Setting.choice).load() : 0;
+    const size_t s_Current = s_Stored < s_Choices.size() ? s_Stored : 0;
+
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted(p_Setting.label);
+    bool s_Hovered = ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal);
+    ImGui::SameLine();
+
+    // As wide as the widest choice, with the frame's padding and the arrow.
+    float s_Widest = 0.0f;
+
+    for (const np::SettingChoice& s_Choice : s_Choices)
+        s_Widest = std::max(s_Widest, ImGui::CalcTextSize(s_Choice.label).x);
+
+    ImGui::SetNextItemWidth(s_Widest + 2.0f * s_Style.FramePadding.x + ImGui::GetFrameHeight());
+
+    const bool s_Open = ImGui::BeginCombo("##value", s_Choices[s_Current].label);
+    // The tooltip shows over the closed box too, as it does over a checkbox.
+    s_Hovered = s_Hovered || (!s_Open && ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal));
+
+    if (!s_Open)
+        return s_Hovered;
+
+    // The tap that opened the list: its second click must not choose an item.
+    if (!m_ComboWasOpen)
+        m_SettingsDebounce.Accept(ImGui::GetTime());
+
+    m_ComboOpen = true;
+    std::optional<size_t> s_Chosen;
+
+    for (size_t i = 0; i < s_Choices.size(); ++i) {
+        const bool s_Selected = i == s_Current;
+
+        // The list closes only on an accepted press, so a click the debounce drops leaves it open. Accepted
+        // before the check, so any choice guards the rest of its tap.
+        if (ImGui::Selectable(s_Choices[i].label, s_Selected, ImGuiSelectableFlags_NoAutoClosePopups) &&
+            m_SettingsDebounce.Accept(ImGui::GetTime())) {
+            ImGui::CloseCurrentPopup();
+
+            if (!s_Selected)
+                s_Chosen = i;
+        }
+
+        if (s_Selected)
+            ImGui::SetItemDefaultFocus();
+    }
+
+    ImGui::EndCombo();
+
+    if (!s_Chosen)
+        return s_Hovered;
+
+    SetSetting(kSettings, p_Setting.key, s_Choices[*s_Chosen].value);
+
+    if (p_Setting.choice)
+        (this->*p_Setting.choice).store(static_cast<uint8_t>(*s_Chosen));
+
+    Log("settings: {} = {} (set in the overlay)", p_Setting.key, s_Choices[*s_Chosen].value); // always: settings
+
+    // A new channel is checked now, as turning on Check for updates does, unless the updater is busy or showing
+    // something the check would replace (a download, the restart prompt, a failed install).
+    if (p_Setting.choice == &NoPenalty::m_UpdateChannel && m_CheckForUpdates.load()) {
+        const np::UpdateStatus s_Status = UpdateSnapshot().status;
+        const bool s_Settled = s_Status == np::UpdateStatus::UpToDate || s_Status == np::UpdateStatus::Available ||
+                               s_Status == np::UpdateStatus::NeedsSdk || s_Status == np::UpdateStatus::CheckFailed;
+
+        if (s_Settled && StartUpdateWork(false))
+            Log("updates: {} changed; checking again", p_Setting.key); // always: updates
+        else if (s_Status == np::UpdateStatus::Checking)
+            Log("updates: {} changed; the running check switches to it", p_Setting.key); // always: updates
+        else
+            Log("updates: {} changed; applies at the next check", p_Setting.key); // always: updates
+    }
+
+    return s_Hovered;
 }
 
 void NoPenalty::DrawDetailsSection(const OverlaySnapshot& p_Snapshot) {

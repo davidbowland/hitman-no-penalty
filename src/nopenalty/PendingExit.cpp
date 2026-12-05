@@ -3,6 +3,7 @@
 #include "EntityIds.h"
 #include "Pins.h"
 #include "Territory.h"
+#include "Text.h"
 
 #include <optional>
 #include <string>
@@ -40,16 +41,6 @@ FailedRecord NextFailedRecord(FailedRecord p_Current, std::span<const JsonKeyVal
 }
 
 namespace {
-
-std::string_view TrimLine(std::string_view p_Line) {
-    while (!p_Line.empty() && (p_Line.back() == '\r' || p_Line.back() == ' ' || p_Line.back() == '\t'))
-        p_Line.remove_suffix(1);
-
-    while (!p_Line.empty() && (p_Line.front() == ' ' || p_Line.front() == '\t'))
-        p_Line.remove_prefix(1);
-
-    return p_Line;
-}
 
 // A decimal integer (optional leading '-'), the whole text.
 std::optional<int64_t> ParseInt(std::string_view p_Text) {
@@ -116,7 +107,7 @@ std::optional<PendingExit> ParsePendingExit(std::string_view p_Text) {
 
     while (!p_Text.empty()) {
         const size_t s_End = p_Text.find('\n');
-        const std::string_view s_Line = TrimLine(p_Text.substr(0, s_End));
+        const std::string_view s_Line = Trim(p_Text.substr(0, s_End));
         p_Text.remove_prefix(s_End == std::string_view::npos ? p_Text.size() : s_End + 1);
 
         const size_t s_Equals = s_Line.find('=');
@@ -124,8 +115,8 @@ std::optional<PendingExit> ParsePendingExit(std::string_view p_Text) {
         if (s_Line.empty() || s_Line.front() == '#' || s_Equals == std::string_view::npos)
             continue;
 
-        const std::string_view s_Key = TrimLine(s_Line.substr(0, s_Equals));
-        const std::string_view s_Value = TrimLine(s_Line.substr(s_Equals + 1));
+        const std::string_view s_Key = Trim(s_Line.substr(0, s_Equals));
+        const std::string_view s_Value = Trim(s_Line.substr(s_Equals + 1));
 
         if (s_Key == "version") {
             s_Version = s_Value == "1";

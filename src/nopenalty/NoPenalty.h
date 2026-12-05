@@ -33,6 +33,7 @@
 #include <mutex>
 #include <optional>
 #include <map>
+#include <span>
 #include <string>
 #include <system_error>
 #include <string_view>
@@ -52,7 +53,7 @@ class ZHttpResultDynamicObject;
 // - pause_restart, freelancer_straight_to_safehouse: menu files in the mod's patch package (PauseRestart.h,
 //   QuickStart.h).
 // - showdown_reminder: the showdown notice (np::ScreenNotice, drawn in OnDrawUI).
-// - check_for_updates, auto_update: the updater (Update.h, UpdateGlue.cpp).
+// - check_for_updates, update_channel, auto_update: the updater (Update.h, UpdateGlue.cpp).
 // Everything else the hooks see is only logged.
 class NoPenalty : public IPluginInterface {
 public:
@@ -120,10 +121,15 @@ private:
         NpSection section = NpSection::Settings;
         // The switch this setting needs on (drawn indented under it, disabled while it is off), or empty.
         std::string_view parent {};
+        // When non-empty, the row is a dropdown of these (value is nullptr, no topic, def ignored): its default is
+        // choices[0], and choice holds the index the running mod uses.
+        std::span<const np::SettingChoice> choices {};
+        std::atomic<uint8_t> NoPenalty::* choice = nullptr;
     };
-    static const std::array<NpSetting, 16> kNpSettings;
+    static const std::array<NpSetting, 17> kNpSettings;
 
     bool LoadBool(std::string_view p_Key, bool p_Default);
+    size_t LoadChoice(std::string_view p_Key, std::span<const np::SettingChoice> p_Choices);
 
     // The menu package (MenuPackageGlue.cpp).
     void InstallPauseRestart();
@@ -230,7 +236,7 @@ private:
     static constexpr std::string_view kTestVersionKey = "test_current_version";
     struct UpdateShared {
         np::UpdateStatus status = np::UpdateStatus::Off;
-        std::optional<np::UpdateManifest> release; // the newest release, once checked
+        std::optional<np::UpdateManifest> release; // the channel's newest release, once checked
         std::string error;                         // InstallFailed: what to tell the player
         bool dllMissing = false; // InstallFailed: the DLL couldn't be put back, so error says how to; no retry
     };
@@ -264,6 +270,9 @@ private:
     void DrawLogsSection();
     void DrawTestingSection();
     void DrawSettingRows(NpSection p_Section);
+    // A dropdown row (NpSetting::choices): its label and list, saving a choice. Returns whether the label is
+    // hovered, for the tooltip.
+    bool DrawSettingChoice(const NpSetting& p_Setting);
     // A folding section header, closed at first; a touch tap toggles it once (render thread).
     bool Fold(const char* p_Label, bool& p_Open);
 
@@ -304,6 +313,7 @@ private:
     std::atomic<bool> m_ShowdownReminder = true;    // showdown_reminder
     std::atomic<bool> m_CheckForUpdates = true;     // check_for_updates
     std::atomic<bool> m_AutoUpdate = false;         // auto_update
+    std::atomic<uint8_t> m_UpdateChannel = 0;       // update_channel (an np::UpdateChannel)
     std::atomic<bool> m_PauseRestart = false;       // pause_restart (start-up only)
     std::atomic<bool> m_QuickStart = false;         // freelancer_straight_to_safehouse (start-up only)
     // Render thread: the ini's value per setting key, read in Init and written by the Settings section.
@@ -405,6 +415,8 @@ private:
     np::TouchScroll m_Window; // the overlay window (drag to scroll)
     np::Debounce m_MenuButtonDebounce {np::kTapDebounceSeconds};
     np::Debounce m_SettingsDebounce {np::kTapDebounceSeconds};
+    bool m_ComboOpen = false;    // a settings dropdown's list is open this frame
+    bool m_ComboWasOpen = false; // ... and was open last frame (set before the sections draw)
     np::Debounce m_FoldDebounce {np::kTapDebounceSeconds};
     bool m_LogsOpen = false;
     bool m_TestingOpen = false;

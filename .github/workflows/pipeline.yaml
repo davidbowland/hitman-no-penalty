@@ -1,8 +1,10 @@
 name: Pipeline
 
-# Every push tests and builds, and uploads the DLL, the PDB and the player package as artifacts.
-# A push to main also releases: it publishes the version CMakeLists.txt sets as a GitHub
-# Release (tag v<version>), then bumps the minor version for the next one.
+# Every push tests and builds (build.yaml), and uploads the DLL, the PDB, the player package and the
+# update manifest as artifacts. A push to main also publishes the patch version CMakeLists.txt sets as a GitHub
+# pre-release (tag v<version>), points the beta-channel release at the newest release, and bumps
+# the patch version for the next one. "Release minor" (release-minor.yaml) publishes stable
+# releases.
 on: push
 
 # Read-only by default; only the release job writes. Actions are pinned to commits (the tag
@@ -18,77 +20,7 @@ concurrency:
 jobs:
   build:
     name: Test, build and package
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - name: Checkout latest code
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          persist-credentials: false
-
-      # The scripts fetch the DevPkg themselves. The first step builds the Docker image from
-      # scratch (no layer cache between runs, so it downloads the Windows SDK every time);
-      # the later steps reuse that image.
-      - name: Run unit tests
-        run: scripts/test.sh
-
-      # GCC 13's TSan and ASan crash on runner kernels that use 32 bits of mmap ASLR entropy.
-      - name: Lower ASLR entropy for the sanitizers
-        run: sudo sysctl -w vm.mmap_rnd_bits=28
-
-      # test.sh sets UBSAN_OPTIONS (halt_on_error, print_stacktrace).
-      - name: Run unit tests (address and undefined behavior sanitizers)
-        run: scripts/test.sh
-        env:
-          NP_SANITIZE: address,undefined
-
-      - name: Run unit tests (thread sanitizer)
-        run: scripts/test.sh
-        env:
-          NP_SANITIZE: thread
-
-      # No DWARF in the release DLL; its debug info is in NoPenalty.pdb.
-      - name: Build the DLL
-        run: scripts/build.sh
-        env:
-          NP_DWARF: "OFF"
-
-      # The players' download (Retail/mods/NoPenalty.dll and install steps) and the updater's
-      # manifest.json.
-      - name: Package for players
-        run: scripts/package.sh
-
-      # After the build, so a formatting failure doesn't hide the test and build results.
-      - name: Check formatting
-        run: scripts/format.sh --check
-
-      - name: Upload NoPenalty.dll
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: NoPenalty
-          path: build/NoPenalty.dll
-          if-no-files-found: error
-
-      - name: Upload the player package
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: NoPenalty-package
-          path: build/NoPenalty-*.zip
-          if-no-files-found: error
-
-      - name: Upload the update manifest
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: NoPenalty-manifest
-          path: build/manifest.json
-          if-no-files-found: error
-
-      - name: Upload NoPenalty.pdb
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: NoPenalty-pdb
-          path: build/NoPenalty.pdb
-          if-no-files-found: error
+    uses: ./.github/workflows/build.yaml
 
   release:
     name: Release and bump the version number
@@ -99,8 +31,11 @@ jobs:
     permissions:
       contents: write
     steps:
+      # Full history, so release.sh sees every tag and can compare versions.
       - name: Checkout latest code
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
 
       - name: Download the build
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
@@ -109,18 +44,6 @@ jobs:
           path: release
           merge-multiple: true
 
-      # The DLL reports the version it was built with, so the release uses that one. An
-      # existing tag fails the job rather than replacing a release. The mod's updater reads
-      # manifest.json from the newest release and downloads its NoPenalty.dll.
-      - name: Publish the GitHub Release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          version="$(scripts/version.sh)"
-          gh release create "v${version}" --target "${GITHUB_SHA}" --title "NoPenalty ${version}" \
-            --generate-notes release/NoPenalty-*.zip release/NoPenalty.dll release/NoPenalty.pdb \
-            release/manifest.json
-
       - name: Set git name and email
         env:
           GIT_EMAIL: ${{ secrets.GIT_EMAIL }}
@@ -128,11 +51,10 @@ jobs:
           git config --local user.email "${GIT_EMAIL:-41898282+github-actions[bot]@users.noreply.github.com}"
           git config --local user.name "github-actions[bot]"
 
-      # A push with the workflow's token starts no new run.
-      - name: Bump the minor version
-        run: |
-          next="$(scripts/version.sh --next-minor)"
-          sed -i "s/^project(NoPenalty VERSION [0-9.]* /project(NoPenalty VERSION ${next} /" CMakeLists.txt
-          test "$(scripts/version.sh)" = "${next}"
-          git commit -am "${next}"
-          git push origin HEAD:main
+      # An X.Y.0 version publishes nothing here: "Release minor" owns it. release.sh skips what
+      # an earlier run already did, and commits the next patch version on top of main. A push
+      # with the workflow's token starts no new run.
+      - name: Publish the pre-release and bump the version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/release.sh --prerelease "${GITHUB_SHA}"

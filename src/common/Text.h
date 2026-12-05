@@ -13,4 +13,7 @@ std::string ToLower(std::string_view p_Text);
 // cut after p_MaxChars characters with a "... (<total> chars)" note.
 std::string SingleLine(std::string_view p_Text, size_t p_MaxChars);
 
+// p_Text without its leading spaces and tabs and its trailing CR, spaces and tabs.
+std::string_view Trim(std::string_view p_Text);
+
 } // namespace np

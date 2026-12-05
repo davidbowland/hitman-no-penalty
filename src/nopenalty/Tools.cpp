@@ -1,5 +1,7 @@
 #include "Tools.h"
 
+#include "Text.h"
+
 #include <map>
 #include <utility>
 
@@ -85,16 +87,6 @@ ExitToolsRestore ToolsToRestore(const std::vector<std::string>& p_Departure, con
 
 namespace {
 
-std::string_view TrimText(std::string_view p_Text) {
-    while (!p_Text.empty() && (p_Text.back() == '\r' || p_Text.back() == ' ' || p_Text.back() == '\t'))
-        p_Text.remove_suffix(1);
-
-    while (!p_Text.empty() && (p_Text.front() == ' ' || p_Text.front() == '\t'))
-        p_Text.remove_prefix(1);
-
-    return p_Text;
-}
-
 // A decimal integer (optional leading '-'), the whole text.
 std::optional<int64_t> ParseInt(std::string_view p_Text) {
     const bool s_Negative = !p_Text.empty() && p_Text.front() == '-';
@@ -152,7 +144,7 @@ std::optional<PendingTools> ParsePendingTools(std::string_view p_Text) {
 
     while (!p_Text.empty()) {
         const size_t s_End = p_Text.find('\n');
-        const std::string_view s_Line = TrimText(p_Text.substr(0, s_End));
+        const std::string_view s_Line = Trim(p_Text.substr(0, s_End));
         p_Text.remove_prefix(s_End == std::string_view::npos ? p_Text.size() : s_End + 1);
 
         const size_t s_Equals = s_Line.find('=');
@@ -160,8 +152,8 @@ std::optional<PendingTools> ParsePendingTools(std::string_view p_Text) {
         if (s_Line.empty() || s_Line.front() == '#' || s_Equals == std::string_view::npos)
             continue;
 
-        const std::string_view s_Key = TrimText(s_Line.substr(0, s_Equals));
-        std::string_view s_Value = TrimText(s_Line.substr(s_Equals + 1));
+        const std::string_view s_Key = Trim(s_Line.substr(0, s_Equals));
+        std::string_view s_Value = Trim(s_Line.substr(s_Equals + 1));
 
         if (s_Key == "version") {
             s_Version = s_Value == "1";
@@ -177,7 +169,7 @@ std::optional<PendingTools> ParsePendingTools(std::string_view p_Text) {
 
             while (!s_Value.empty()) {
                 const size_t s_Comma = s_Value.find(',');
-                const std::string_view s_Id = TrimText(s_Value.substr(0, s_Comma));
+                const std::string_view s_Id = Trim(s_Value.substr(0, s_Comma));
                 s_Value.remove_prefix(s_Comma == std::string_view::npos ? s_Value.size() : s_Comma + 1);
 
                 if (!s_Id.empty())

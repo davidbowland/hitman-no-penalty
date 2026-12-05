@@ -35,7 +35,7 @@ Works on Windows, and on Linux and the Steam Deck through Proton.
 
 ### Updating
 
-NoPenalty checks for updates when the game starts. Install them with one click in its menu, or turn on automatic updates.
+NoPenalty checks for updates when the game starts. Install them with one click in its menu, or turn on automatic updates. Under **Update channel**, choose **Stable** for tested releases only, or **Beta** for every change as soon as it's made.
 
 ### Uninstalling
 
@@ -99,7 +99,7 @@ Environment variables override `local.env`.
 
 ### Continuous integration
 
-GitHub Actions (`.github/workflows/pipeline.yaml`) runs on every push. It:
+GitHub Actions (`.github/workflows/pipeline.yaml`, which calls `build.yaml`) runs on every push. It:
 
 1. runs the tests, plain and under the sanitizers;
 2. builds and packages the DLL;
@@ -108,7 +108,7 @@ GitHub Actions (`.github/workflows/pipeline.yaml`) runs on every push. It:
 
 A newer push cancels an older run, except on `main`, where runs wait their turn.
 
-A push to `main` also makes a release. It publishes the version `CMakeLists.txt` sets as a GitHub Release tagged `v<version>`, with all four files. Then it commits the next minor version to `main`. The in-game updater reads that release's `manifest.json`.
+A push to `main` also publishes the version `CMakeLists.txt` sets as a pre-release tagged `v<version>`, with all four files, and points the `beta-channel` release at the newest release's `manifest.json`. Then it commits the next patch version to `main`. **Release minor** in Actions publishes the next minor version as the stable release. Both run `scripts/release.sh`. The in-game updater reads `manifest.json` from the latest stable release, or from `beta-channel` on the Beta channel.
 
 To choose the email its version commits use, set a `GIT_EMAIL` repository secret. The default is the GitHub Actions bot's.
 

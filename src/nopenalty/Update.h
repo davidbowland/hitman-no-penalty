@@ -3,12 +3,16 @@
 // NoPenalty's updater, the parts that need no Windows: version numbers, the release manifest, what to tell the
 // player, and swapping the DLL file. UpdateGlue.cpp downloads and runs them.
 //
-// Each release publishes manifest.json beside NoPenalty.dll (scripts/package.sh). The mod reads the newest
-// release's manifest at start-up; when its version is newer, the player is told, and the DLL is downloaded,
-// checked against the manifest's size and SHA-256, and swapped in. Windows keeps a loaded DLL's file from being
-// overwritten but not from being renamed, so the running DLL is renamed to NoPenalty.dll.old and the new one
-// takes its name; the next start loads it and deletes the .old file.
+// Each release publishes manifest.json beside NoPenalty.dll (scripts/package.sh). At start-up the mod reads the
+// manifest of its update channel: on Stable the newest stable release's, on Beta the newest release's of either
+// kind (the beta-channel release holds a copy of it). When its version is newer, the player is told, and the DLL
+// is downloaded, checked against the manifest's size and SHA-256, and swapped in. Windows keeps a loaded DLL's
+// file from being overwritten but not from being renamed, so the running DLL is renamed to NoPenalty.dll.old and
+// the new one takes its name; the next start loads it and deletes the .old file.
 
+#include "SettingChoice.h"
+
+#include <array>
 #include <cstdint>
 #include <compare>
 #include <filesystem>
@@ -33,6 +37,16 @@ std::optional<Version> ParseVersion(std::string_view p_Text);
 
 // "1.6.0".
 std::string VersionText(const Version& p_Version);
+
+// The update_channel setting: which releases the update check offers.
+enum class UpdateChannel : uint8_t { Stable, Beta };
+
+// The ini values and labels; UpdateChannel's value is the index.
+inline constexpr std::array<SettingChoice, 2> kUpdateChannels {{{"stable", "Stable"}, {"beta", "Beta"}}};
+
+// The release path (under .../releases) whose manifest.json a channel checks:
+// Stable "/latest/download/manifest.json", Beta "/download/beta-channel/manifest.json". Any other value: Stable's.
+std::string_view ManifestPath(UpdateChannel p_Channel);
 
 // The largest DLL and manifest the updater downloads.
 inline constexpr uint64_t kMaxDllBytes = 64ull * 1024 * 1024;

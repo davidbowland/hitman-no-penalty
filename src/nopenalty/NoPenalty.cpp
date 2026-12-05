@@ -156,6 +156,17 @@ void NoPenalty::Init() {
                     if (s_Setting.read != s_Read || !p_Which(s_Setting))
                         continue;
 
+                    // A dropdown holds an index, not a bool, so it stays out of m_SettingValues.
+                    if (!s_Setting.choices.empty()) {
+                        const size_t s_Index = LoadChoice(s_Setting.key, s_Setting.choices);
+
+                        if (s_Setting.choice)
+                            (this->*s_Setting.choice).store(static_cast<uint8_t>(s_Index));
+
+                        Log("settings: {} = {}", s_Setting.key, s_Setting.choices[s_Index].value); // always: settings
+                        continue;
+                    }
+
                     const bool s_On = LoadBool(s_Setting.key, s_Setting.def);
 
                     if (s_Setting.value)
@@ -283,6 +294,29 @@ bool NoPenalty::LoadBool(std::string_view p_Key, bool p_Default) {
     }
 
     return s_IfTrue;
+}
+
+// A [settings] dropdown's index among p_Choices. An absent key is written back as the first choice (the default)
+// so the player can find it; a value that is not one of the choices is logged and the default used.
+size_t NoPenalty::LoadChoice(std::string_view p_Key, std::span<const np::SettingChoice> p_Choices) {
+    if (!HasSetting(kSettings, p_Key)) {
+        SetSetting(kSettings, p_Key, p_Choices[0].value);
+        return 0;
+    }
+
+    const std::string s_Text(GetSetting(kSettings, p_Key, "").ToStringView());
+
+    if (const std::optional<size_t> s_Index = np::ChoiceIndex(p_Choices, s_Text))
+        return *s_Index;
+
+    std::string s_Values;
+
+    for (const np::SettingChoice& s_Choice : p_Choices)
+        s_Values += fmt::format("{}{}", s_Values.empty() ? "" : ", ", s_Choice.value);
+
+    Log("settings: {} = \"{}\" is not one of {}; using {}", p_Key, s_Text, s_Values, // always: settings
+        p_Choices[0].value);
+    return 0;
 }
 
 void NoPenalty::OnEngineInitialized() {

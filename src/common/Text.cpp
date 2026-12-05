@@ -28,4 +28,14 @@ std::string SingleLine(std::string_view p_Text, size_t p_MaxChars) {
     return s_Out;
 }
 
+std::string_view Trim(std::string_view p_Text) {
+    while (!p_Text.empty() && (p_Text.back() == '\r' || p_Text.back() == ' ' || p_Text.back() == '\t'))
+        p_Text.remove_suffix(1);
+
+    while (!p_Text.empty() && (p_Text.front() == ' ' || p_Text.front() == '\t'))
+        p_Text.remove_prefix(1);
+
+    return p_Text;
+}
+
 } // namespace np
