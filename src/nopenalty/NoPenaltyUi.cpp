@@ -1,4 +1,4 @@
-// The mod's menu entry and window (update, settings, logs and details) and its on-screen notices.
+// The mod's menu entry and window (update, settings, logs, testing tools and details) and its on-screen notices.
 #include "NoPenalty.h"
 
 #include "NoPenaltyInternal.h"

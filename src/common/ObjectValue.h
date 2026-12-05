@@ -36,7 +36,7 @@ std::string FormatObjectValue(const ObjectValue& p_Value);
 // engine memory without converting the object to JSON.
 struct DynamicObjectName {
     char text[64]; // empty unless found
-    bool found;    // false: not an object, no string "Name", or too long for text
+    bool found;    // false: not an object, no string "Name" in its first 32 pairs, or too long for text
 };
 
 // Reads p_Object's "Name", guarded (see Guard.h). Returns 0 or the

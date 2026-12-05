@@ -45,8 +45,6 @@ if (NP_SANITIZE)
     target_compile_options(np_tests PRIVATE -fsanitize=${NP_SANITIZE} -fno-omit-frame-pointer)
     target_link_options(np_tests PRIVATE -fsanitize=${NP_SANITIZE} -fno-omit-frame-pointer)
 endif ()
-# Tests read src/ from the repository.
-target_compile_definitions(np_tests PRIVATE NP_REPO_ROOT="${REPO_ROOT}")
 target_include_directories(np_tests PRIVATE
     "${REPO_ROOT}/src/nopenalty"
     "${REPO_ROOT}/src/common"

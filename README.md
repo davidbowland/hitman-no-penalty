@@ -39,7 +39,7 @@ NoPenalty checks for updates when the game starts. Install them with one click i
 
 ### Uninstalling
 
-1. If **Show Restart** is on, turn it off and restart the game once. This removes the game package NoPenalty adds.
+1. Turn off **Show Restart** and **Freelancer goes straight to the safehouse**, then restart the game once. This removes the game package NoPenalty adds.
 2. Turn NoPenalty off in the SDK's mod list, or delete `Retail/mods/NoPenalty.dll`.
 3. To also remove its settings and logs, delete every file in `Retail/mods` whose name starts with `NoPenalty`, in upper or lower case.
 

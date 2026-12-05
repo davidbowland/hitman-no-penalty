@@ -193,7 +193,7 @@ TEST_CASE("update: HexDigest writes lower-case hex") {
     CHECK(np::HexDigest(s_Digest) == "000fa5ff");
 }
 
-TEST_CASE("update: PreviousVersion") {
+TEST_CASE("update: PreviousVersion reads the stored version; a missing key is new only on a fresh install") {
     const Version s_Current {1, 6, 0};
 
     CHECK(np::PreviousVersion(std::string_view("1.5.0"), true, s_Current) == Version {1, 5, 0});
@@ -214,7 +214,7 @@ TEST_CASE("update: PickUpdateNotice waits while checking or downloading") {
     }
 }
 
-TEST_CASE("update: PickUpdateNotice") {
+TEST_CASE("update: PickUpdateNotice follows the updater's status, else announces a just-updated version") {
     CHECK(np::PickUpdateNotice(UpdateStatus::Available, false, false) == UpdateNotice::Available);
     CHECK(np::PickUpdateNotice(UpdateStatus::Available, false, true) == UpdateNotice::Available);
     CHECK(np::PickUpdateNotice(UpdateStatus::Installed, true, false) == UpdateNotice::Installed);
@@ -235,7 +235,7 @@ TEST_CASE("update: PickUpdateNotice") {
     }
 }
 
-TEST_CASE("update: PickUpdateSection") {
+TEST_CASE("update: PickUpdateSection follows the updater's status, else shows a just-updated version") {
     CHECK(np::PickUpdateSection(UpdateStatus::Available, true) == UpdateSection::Available);
     CHECK(np::PickUpdateSection(UpdateStatus::NeedsSdk, false) == UpdateSection::NeedsSdk);
     CHECK(np::PickUpdateSection(UpdateStatus::Downloading, false) == UpdateSection::Downloading);

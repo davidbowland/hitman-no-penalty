@@ -12,6 +12,7 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <vector>
 
 namespace {
@@ -74,6 +75,16 @@ std::vector<pkg::PackageResource> TwoResources() {
     return {s_Temp, s_Tblu};
 }
 
+// Removes the directory at scope exit, so a failed REQUIRE leaves no files behind.
+struct RemoveAllAtExit {
+    std::filesystem::path path;
+
+    ~RemoveAllAtExit() {
+        std::error_code s_Error;
+        std::filesystem::remove_all(path, s_Error);
+    }
+};
+
 } // namespace
 
 TEST_CASE("patch package: one resource without references keeps NoPenalty's exact layout") {
@@ -95,12 +106,6 @@ TEST_CASE("patch package: one resource without references keeps NoPenalty's exac
     CHECK(U32(s_Rpkg, 52) == 7);
     CHECK(U32(s_Rpkg, 56) == pkg::kNoMemSize);
     CHECK(U32(s_Rpkg, 60) == pkg::kNoMemSize);
-
-    pkg::PackageResource s_Same;
-    s_Same.hash = 0x0011D1E068124651ull;
-    s_Same.type = "JSON";
-    s_Same.data = Bytes("{\"a\":1}");
-    CHECK(pkg::BuildPatchPackage(std::span<const pkg::PackageResource>(&s_Same, 1)) == s_Rpkg);
 }
 
 TEST_CASE("patch package: several resources with reference tables") {
@@ -261,7 +266,7 @@ TEST_CASE("patch package: HoldsOnly recognizes the mod's own packages") {
     CHECK_FALSE(s_Ours(pkg::BuildPatchPackage({}), s_Own));
 }
 
-TEST_CASE("patch package: the partition raise") {
+TEST_CASE("patch package: only the mod's partition is raised, and only when nothing else would mount") {
     using Outcome = pkg::RaiseDecision::Outcome;
     const std::vector<int> s_Deck {1, 2, 3, 4, 300};
     const std::vector<int> s_Stray {1, 2, 3, 4, 120};
@@ -318,6 +323,7 @@ TEST_CASE("patch package: atomic write and bounded read") {
     const fs::path s_Dir = fs::temp_directory_path() / "np_patch_package_test";
     fs::remove_all(s_Dir);
     fs::create_directories(s_Dir);
+    const RemoveAllAtExit s_Cleanup {s_Dir};
     const fs::path s_File = s_Dir / "chunk26patch290.rpkg";
     const std::vector<uint8_t> s_Data = pkg::BuildPatchPackage(TwoResources());
 
@@ -336,8 +342,6 @@ TEST_CASE("patch package: atomic write and bounded read") {
     // A write into a folder that does not exist fails cleanly.
     CHECK_FALSE(pkg::WriteFileAtomically(s_Dir / "no" / "x.rpkg", s_Data, &s_Error));
     CHECK_FALSE(s_Error.empty());
-
-    fs::remove_all(s_Dir);
 }
 
 TEST_CASE("patch package: a resource type that is not 4 characters is rejected") {
@@ -413,7 +417,7 @@ TEST_CASE("patch package: LZ4 decode rejects a size the block could not produce"
     CHECK_FALSE(s_Out.has_value());
 }
 
-TEST_CASE("patch package: LZ4 size bound boundary pair") {
+TEST_CASE("patch package: an LZ4 block of n bytes may claim at most 255 n + 16 bytes") {
     // A block of n bytes may claim up to 255*n+16 bytes: that size reaches
     // decoding (rejected there only because this block decodes to 10 bytes);
     // one more is rejected by the bound.

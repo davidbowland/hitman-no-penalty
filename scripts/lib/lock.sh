@@ -17,7 +17,6 @@ take_docker_lock() {
     local lock="${TMPDIR:-/tmp}/hitman-mod-docker.lock"
     local waiting=0 holder
     while :; do
-        # Older versions of locked.sh used a directory here.
         if [ -d "${lock}" ] && [ ! -L "${lock}" ]; then
             echo "${lock} is a lock directory left by an older locked.sh;" \
                  "if no build is running, remove it (rm -r \"${lock}\") and retry" >&2

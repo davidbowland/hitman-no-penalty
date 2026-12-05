@@ -138,9 +138,9 @@ std::string FormatPendingTools(const PendingTools& p_Tools) {
 
 std::optional<PendingTools> ParsePendingTools(std::string_view p_Text) {
     PendingTools s_Tools;
-    bool s_Version = false;
-    bool s_Written = false;
-    bool s_List = false;
+    bool s_HasVersion = false;
+    bool s_HasWritten = false;
+    bool s_HasTools = false;
 
     while (!p_Text.empty()) {
         const size_t s_End = p_Text.find('\n');
@@ -156,15 +156,15 @@ std::optional<PendingTools> ParsePendingTools(std::string_view p_Text) {
         std::string_view s_Value = Trim(s_Line.substr(s_Equals + 1));
 
         if (s_Key == "version") {
-            s_Version = s_Value == "1";
+            s_HasVersion = s_Value == "1";
         }
         else if (s_Key == "written") {
             const std::optional<int64_t> s_Time = ParseInt(s_Value);
-            s_Written = s_Time.has_value();
+            s_HasWritten = s_Time.has_value();
             s_Tools.writtenUnix = s_Time.value_or(0);
         }
         else if (s_Key == "tools") {
-            s_List = true;
+            s_HasTools = true;
             s_Tools.tools.clear();
 
             while (!s_Value.empty()) {
@@ -178,7 +178,7 @@ std::optional<PendingTools> ParsePendingTools(std::string_view p_Text) {
         }
     }
 
-    if (!s_Version || !s_Written || !s_List)
+    if (!s_HasVersion || !s_HasWritten || !s_HasTools)
         return std::nullopt;
 
     return s_Tools;

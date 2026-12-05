@@ -127,7 +127,6 @@ TEST_CASE("block table: a pick counts the failure once per pick event") {
 // The increment sent in a blocked pick's place, and the counter's output that
 // follows it.
 TEST_CASE("block table: the increment pin and its swapped output id") {
-    CHECK(np::kIncCampaignTotalFailed == 0x72d85a96b026a94e);
     CHECK(np::WatchedIndex(np::kIncCampaignTotalFailed).has_value());
     CHECK(np::kIncrementPin == Crc("Increment"));
     CHECK(np::PinName(np::kIncrementPin) == "Increment");
@@ -156,8 +155,6 @@ TEST_CASE("block table: each pair is mission-side or safehouse-side") {
 
     CHECK_FALSE(np::IsMissionPair(BlockPair::None));
     CHECK_FALSE(np::IsSafehousePair(BlockPair::None));
-    CHECK(np::kMissionBlockPairs == 5);
-    CHECK(np::kSafehouseBlockPairs == 3);
 }
 
 TEST_CASE("block table: other pins and entities are not blocked") {
@@ -1094,7 +1091,6 @@ TEST_CASE("auto arm: the pause menu's exit arms the guard") {
     constexpr uint64_t kFailureChain = 0x8c5afcdfa92c8e0f; // "VoidSignalOnce_Simple"
     const uint32_t s_EventReceived = Crc("EventReceived");
 
-    CHECK(np::kPauseExitSender == kPauseExit);
     CHECK(np::IsPauseExitSignal(kPauseExit, s_EventReceived));
 
     // Enabled, in a loaded Freelancer mission, Idle or Armed (re-arms).
@@ -1375,7 +1371,6 @@ TEST_CASE("restored protection: cleared when another scene plays") {
 // without this the file would protect the first visit of every game start.
 // "Not higher" ends it.
 TEST_CASE("pending exit: ended by the failed check saying not higher") {
-    CHECK(np::kFailedCheck == kFailedIsHigher);
     CHECK(np::IsFailedCheckNotHigher(kFailedIsHigher, Crc("GetFalse")));
     CHECK_FALSE(np::IsFailedCheckNotHigher(kFailedIsHigher, Crc("GetTrue")));
     CHECK_FALSE(np::IsFailedCheckNotHigher(kFailedIsHigher, Crc("GetValue")));

@@ -3,8 +3,8 @@
 // NoPenalty's log switches. Each feature line belongs to one topic, written with LogTo(np::LogTopic::..., ...)
 // (ModLog.h), and the topic's setting turns its lines on or off at once: a "Log: ..." switch in the overlay's
 // Logs section (on by default), or GameEvents and Tools under Testing tools (off by default: they can fill the
-// log). Essential lines are always written: Log for the mod loading, the settings it read and scene loads and
-// clears, LogError for failures. Every topic is on until the settings are read.
+// log). Essential lines are always written: Log for the mod loading, the settings it read, scene loads and
+// clears, and the updater, LogError for failures. Every topic is on until the settings are read.
 
 #include <array>
 #include <atomic>

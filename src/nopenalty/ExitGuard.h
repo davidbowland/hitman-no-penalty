@@ -347,15 +347,15 @@ private:
 
     // Guarded by m_Mutex.
     int64_t m_DeadlineMs = 0;
-    uint32_t m_Blocks = 0;
+    uint32_t m_BlockCount = 0;
     std::array<bool, kMissionBlockPairs> m_PairLogged {};
     std::array<bool, kSafehouseBlockPairs> m_SafehouseBlocked {};
     // The safehouse reached playing since the bits were set.
-    bool m_SafehouseVisit = false;
-    // Valid while m_SafehouseVisit.
+    bool m_InSafehouseVisit = false;
+    // Valid while m_InSafehouseVisit.
     int64_t m_SafehousePlayingMs = 0;
     // Queued increments not yet taken.
-    uint32_t m_Increments = 0;
+    uint32_t m_QueuedIncrements = 0;
     // The last mission scene's territory, and the pending un-alert.
     int m_MissionTerritory = kUnknownTerritory;
     int m_Unalert = kNoUnalert;

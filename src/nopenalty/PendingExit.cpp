@@ -101,9 +101,9 @@ std::string FormatPendingExit(const PendingExit& p_Exit) {
 std::optional<PendingExit> ParsePendingExit(std::string_view p_Text) {
     PendingExit s_Exit;
     s_Exit.unalert = kUnknownTerritory;
-    bool s_Version = false;
-    bool s_Written = false;
-    bool s_Scene = false;
+    bool s_HasVersion = false;
+    bool s_HasWritten = false;
+    bool s_HasScene = false;
 
     while (!p_Text.empty()) {
         const size_t s_End = p_Text.find('\n');
@@ -119,15 +119,15 @@ std::optional<PendingExit> ParsePendingExit(std::string_view p_Text) {
         const std::string_view s_Value = Trim(s_Line.substr(s_Equals + 1));
 
         if (s_Key == "version") {
-            s_Version = s_Value == "1";
+            s_HasVersion = s_Value == "1";
         }
         else if (s_Key == "written") {
             const std::optional<int64_t> s_Time = ParseInt(s_Value);
-            s_Written = s_Time.has_value();
+            s_HasWritten = s_Time.has_value();
             s_Exit.writtenUnix = s_Time.value_or(0);
         }
         else if (s_Key == "scene") {
-            s_Scene = true;
+            s_HasScene = true;
             s_Exit.scene = std::string(s_Value);
         }
         else if (s_Key == "alerted_at_start") {
@@ -157,7 +157,7 @@ std::optional<PendingExit> ParsePendingExit(std::string_view p_Text) {
         }
     }
 
-    if (!s_Version || !s_Written || !s_Scene)
+    if (!s_HasVersion || !s_HasWritten || !s_HasScene)
         return std::nullopt;
 
     return s_Exit;

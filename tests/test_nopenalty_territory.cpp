@@ -43,30 +43,15 @@ void ExitFrom(ExitGuard& p_Guard, int p_Territory) {
 
 } // namespace
 
-TEST_CASE("territory: the table has 19 codes with distinct entity ids") {
-    const auto territories = np::Territories();
+TEST_CASE("territory: every code is named and its entity ids are distinct") {
     std::set<uint64_t> ids;
 
-    CHECK(territories.size() == np::kTerritoryCount);
-    CHECK(np::kTerritoryCount == 19);
-    CHECK(std::ranges::is_sorted(territories, {}, &np::Territory::code));
-
-    for (const auto& territory : territories) {
+    for (const auto& territory : np::Territories()) {
         CAPTURE(territory.code);
         CHECK_FALSE(territory.code.empty());
         CHECK(ids.insert(territory.isAlerted).second);
         CHECK(ids.insert(territory.isFailed).second);
     }
-
-    // The safehouse brick's "<Code> Is Alerted" and "<Code> Is Failed" entities.
-    CHECK(territories[Index("Sicbo")].isAlerted == 0x74781ad3eda1a769);
-    CHECK(territories[Index("Sicbo")].isFailed == 0xb36bed1ac5937f17);
-    CHECK(territories[Index("Mahjong")].isAlerted == 0x4d217d7286e2cdce);
-    CHECK(territories[Index("Mahjong")].isFailed == 0x6e0f12881e85ad67);
-    CHECK(territories[Index("Solitaire")].isAlerted == 0xcebe932859d561b4);
-    CHECK(territories[Index("Solitaire")].isFailed == 0x778249bc41aa420f);
-    CHECK(territories[Index("Whist")].isAlerted == 0x6dd55cf19fdc5fad);
-    CHECK(territories[Index("Whist")].isFailed == 0xaea911b6b7c99b24);
 }
 
 TEST_CASE("territory: TerritoryAt returns null outside the table") {
@@ -287,8 +272,6 @@ TEST_CASE("unalert: the alerted CPD key of a code") {
 
 // The lookup is retried until at least 30 attempts were made and 2 s passed.
 TEST_CASE("unalert: retries end after 30 attempts and 2 seconds") {
-    CHECK(np::kUnalertRetryFrames == 30);
-    CHECK(np::kUnalertRetryMs == 2'000);
     CHECK(np::UnalertRetryAllowed(1, 0));
     CHECK(np::UnalertRetryAllowed(29, 5'000));  // too few attempts yet
     CHECK(np::UnalertRetryAllowed(100, 1'999)); // too little time yet

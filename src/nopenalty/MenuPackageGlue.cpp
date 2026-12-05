@@ -54,10 +54,6 @@ std::string OwnFileName() {
 using pkg::RuntimeFolder;
 using pkg::WriteFileAtomically;
 
-std::vector<uint8_t> ReadFile(const fs::path& p_Path, bool* p_Ok) {
-    return pkg::ReadFileBytes(p_Path, p_Ok);
-}
-
 // The server response's buffer, read guarded (see Guard.h).
 struct BufferOut {
     const void* data;
@@ -94,23 +90,13 @@ DWORD SafeCopyBytes(void* p_To, const void* p_From, size_t p_Size) {
     return np::Guarded<&CopyBytes>(&s_Args);
 }
 
-// restart.json's entry in the resource container, and the newer versions it
-// links to (nextNewestIndex), read guarded.
 using pkg::ResourceHop;
-using RestartJsonOut = pkg::ResourceChainOut;
-
-DWORD SafeRestartJson(RestartJsonOut* p_Out) {
-    return pkg::SafeResourceChain(np::kRestartJsonHash, p_Out);
-}
-
-const char* StatusName(int p_Status) {
-    return pkg::ResourceStatusName(p_Status);
-}
 
 // A menu file's resource chain for the log: "<name> <hash>[ (found by scanning
 // the resource table)]: <hops>; NoPenalty's package is[ not] in the chain".
 // *p_Ours: NoPenalty's package is in the chain.
-std::string ResourceChainText(std::string_view p_Name, uint64_t p_Hash, const RestartJsonOut& p_Out, bool* p_Ours) {
+std::string ResourceChainText(std::string_view p_Name, uint64_t p_Hash, const pkg::ResourceChainOut& p_Out,
+                              bool* p_Ours) {
     std::string s_Hops;
     const std::string s_OwnName = OwnFileName();
     *p_Ours = false;
@@ -120,7 +106,7 @@ std::string ResourceChainText(std::string_view p_Name, uint64_t p_Hash, const Re
         const std::string_view s_Package = s_Hop.package;
         *p_Ours |= pkg::PackageNameEndsWith(s_Package, s_OwnName);
         s_Hops += fmt::format("{}#{} package {} \"{}\" status {} size {}", i == 0 ? "" : " -> newer ", s_Hop.index,
-                              s_Hop.packageId, s_Package, StatusName(s_Hop.status), s_Hop.dataSize);
+                              s_Hop.packageId, s_Package, pkg::ResourceStatusName(s_Hop.status), s_Hop.dataSize);
     }
 
     return fmt::format("{} {:016X}{}: {}; NoPenalty's package {}", p_Name, p_Hash,
@@ -362,7 +348,8 @@ void NoPenalty::InstallPauseRestartUnguarded() {
     // With MaxPatchLevel enabled (it raises every partition to 1000), the
     // detour leaves the patch level to it.
     bool s_IniRead = false;
-    const std::vector<uint8_t> s_ModsIni = ReadFile(s_Runtime.parent_path() / "Retail" / "mods.ini", &s_IniRead);
+    const std::vector<uint8_t> s_ModsIni =
+        pkg::ReadFileBytes(s_Runtime.parent_path() / "Retail" / "mods.ini", &s_IniRead);
     m_MaxPatchLevelEnabled =
         s_IniRead &&
         pkg::IniHasSection(std::string_view(reinterpret_cast<const char*>(s_ModsIni.data()), s_ModsIni.size()),
@@ -474,9 +461,9 @@ void NoPenalty::LogRestartJsonResource(std::string_view p_Where) {
                   m_PartitionCalls.load());
     }
 
-    RestartJsonOut s_Out {};
+    pkg::ResourceChainOut s_Out {};
 
-    if (const DWORD s_Code = SafeRestartJson(&s_Out)) {
+    if (const DWORD s_Code = pkg::SafeResourceChain(np::kRestartJsonHash, &s_Out)) {
         LogFaultOnce(m_LoggedResourceFault, "pause restart: reading restart.json's resource entry", s_Code);
         return;
     }

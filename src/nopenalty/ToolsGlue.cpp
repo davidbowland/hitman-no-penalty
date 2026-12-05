@@ -486,7 +486,8 @@ void NoPenalty::OnSafehouseToolsPin(uint32_t p_PinId, const ZObjectRef& p_Data) 
     m_ItemLog.listing.clear();
 }
 
-// Scene load: the next safehouse listing is logged in full again.
+// Scene load: looks up the ZRepositoryID type until it is found (the tools
+// pins' payload type), and the next safehouse listing is logged in full again.
 void NoPenalty::OnItemLogSceneLoad() {
     if (!m_Tools.repoIdType.load(std::memory_order_relaxed) && Globals::TypeRegistry && *Globals::TypeRegistry)
         m_Tools.repoIdType.store((*Globals::TypeRegistry)->GetTypeID(ZString("ZRepositoryID")));

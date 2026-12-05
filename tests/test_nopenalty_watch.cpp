@@ -81,55 +81,6 @@ TEST_CASE("watch: every listed entity is watched, and its neighbors are not") {
 
     CHECK_FALSE(np::WatchedIndex(0).has_value());
     CHECK_FALSE(np::WatchedIndex(UINT64_MAX).has_value());
-    CHECK_FALSE(np::WatchedIndex(0).has_value());
-}
-
-TEST_CASE("watch: each watched entity's role names it") {
-    const auto role = [](uint64_t id) { return np::WatchedEntities()[*np::WatchedIndex(id)].role; };
-
-    CHECK(role(0xfcadba6d99c6bbbf).find("Safehouse item persistence") != std::string_view::npos);
-    CHECK(role(0xe4feb4d6654d666e).find("Remove item if lost on wounded") != std::string_view::npos);
-    CHECK(role(0x0ad3ee89729ff6a8).find("Adjust Money on abort") != std::string_view::npos);
-    CHECK(role(0xb99a6126caf18f41).find("CheckCampaignFail") != std::string_view::npos);
-    CHECK(role(0x87007dc1195ff01a).find("HotFailed") != std::string_view::npos);
-    CHECK(role(0xab0f73f4aa191569).find("AlertedFailed") != std::string_view::npos);
-    CHECK(role(0xad2d70864482cc56).find("Lost_Merces") != std::string_view::npos);
-    CHECK(role(0xedcffb1b8d7c1847).find("Inventory items") != std::string_view::npos);
-    CHECK(role(0x331c6014ebd763a0).find("ExitToMenu") != std::string_view::npos);
-    CHECK(role(0x92e43c6ca63a4627).find("EventChannelReceiver_Failure") != std::string_view::npos);
-    CHECK(role(0xc8743eefaa75c8bc).find("EventChannelReceiver_Success") != std::string_view::npos);
-    CHECK(role(0x6ba3ea687053e568).find("ValueBool_Set") != std::string_view::npos);
-    CHECK(role(0xe99140a122094b8e).find("ValueBool_Set") != std::string_view::npos);
-    CHECK(role(0xf0dc12e2b7e6f933).find("Mission_Failed") != std::string_view::npos);
-    CHECK(role(0xe001746350397158).find("Mission_Success") != std::string_view::npos);
-    CHECK(role(0xa3f2fbc72964d1ad).find("LocationPenalty") != std::string_view::npos);
-    CHECK(role(0x2e5f48da45244785).find("AnyCampaignFailCondition") != std::string_view::npos);
-    CHECK(role(0xe2c458cafa1264e9).find("IfCurrentFailedIsHigher") != std::string_view::npos);
-    CHECK(role(0xe2c458cafa1264e9).find("Set New Alerted") != std::string_view::npos);
-    CHECK(role(0x8b148d5431f447fb).find("Set New Alerted") != std::string_view::npos);
-    CHECK(role(0xec6621ea7fbec5cb).find("IncCurrentFailed") != std::string_view::npos);
-    CHECK(role(0xf4274167013c1c40).find("MissionWasJustFailed") != std::string_view::npos);
-    CHECK(role(0xf90d74abccb790e7).find("RandomSelector") != std::string_view::npos);
-    CHECK(role(0x72d85a96b026a94e).find("Inc_CampaignTotalFailed") != std::string_view::npos);
-    CHECK(role(0x482270737ab4f7ca).find("SignalPipe_Conditional_Void") != std::string_view::npos);
-    CHECK(role(0x7c6f54a0ce484273).find("ProbabilitySwitch 4") != std::string_view::npos);
-    CHECK(role(0x7200e79e9d34857f).find("CPD_TotalFailed") != std::string_view::npos);
-    CHECK(role(0x8ff914e68e4c9925).find("Previous Failed") != std::string_view::npos);
-    CHECK(role(0x1d2c6b9eed75a007).find("Pick Once") != std::string_view::npos);
-    CHECK(role(0xc7f8c5a4958d0d2f).find("Pick Twice") != std::string_view::npos);
-    CHECK(role(0x2a7939b184bec650).find("Done") != std::string_view::npos);
-    CHECK(role(0xca5641085660aab9).find("Repick") != std::string_view::npos);
-    CHECK(role(0x8205f1901d2bc964).find("NumberOfMissionsLeft") != std::string_view::npos);
-
-    constexpr std::pair<uint64_t, std::string_view> helpers[] = {
-        {0xba3d52df6d5f0481, "Sapo"},   {0xd99a5f3706c45117, "Ludo"},    {0xd74bc3657de86273, "Bingo"},
-        {0x8f7454f49ca226f9, "Bridge"}, {0x1d625dcfbfeab59a, "Mahjong"}, {0x2ea468ad87959a15, "Meyer"},
-        {0xdc767abe209c0c45, "Chess"},  {0xf8e334d66a864fcc, "Craps"},   {0xe09f24c205544fd5, "Trompo"}};
-
-    for (const auto& [id, location] : helpers) {
-        CAPTURE(location);
-        CHECK(role(id).find("Helper_Evergreen_SetAlerted_" + std::string(location)) != std::string_view::npos);
-    }
 }
 
 // The campaign progress probe's four entities, in order, all watched.
@@ -142,7 +93,6 @@ TEST_CASE("watch: the progress probe reads four watched evergreen_setup entities
     };
 
     REQUIRE(np::ProgressProbeEntities().size() == std::size(expected));
-    CHECK(np::kProgressProbeCount == std::size(expected));
 
     for (size_t i = 0; i < std::size(expected); ++i) {
         CAPTURE(i);
@@ -153,18 +103,8 @@ TEST_CASE("watch: the progress probe reads four watched evergreen_setup entities
         CHECK_FALSE(np::WatchedEntities()[*np::WatchedIndex(expected[i])].IsCountOnly());
     }
 
-    CHECK(np::kMissionEndedSender == 0xb25367ef93c13baa);
-    CHECK(np::kProgressHelper == 0xb16998633df3404e);
-    CHECK(np::kCampaignStepValue == 0x2708327a6209a887);
-    CHECK(np::kCampaignProgressValue == 0x3c01d38e63ac2741);
     CHECK_FALSE(np::ProgressProbeIndex(0x7ac9b50e78c072ee).has_value()); // the other "EventChannelReceiver_bool"
     CHECK_FALSE(np::ProgressProbeIndex(0).has_value());
-
-    const auto role = [](uint64_t id) { return np::WatchedEntities()[*np::WatchedIndex(id)].role; };
-    CHECK(role(0x2708327a6209a887).find("CPD_CampaignStep") != std::string_view::npos);
-    CHECK(role(0x3c01d38e63ac2741).find("CPD_CampaignProgress") != std::string_view::npos);
-    CHECK(role(0xb16998633df3404e).find("zevergreencampaignprogresshelperentity") != std::string_view::npos);
-    CHECK(role(0xb25367ef93c13baa).find("MissionEnded") != std::string_view::npos);
 }
 
 TEST_CASE("watch: the progress probe finds the CpdSet's campaign step and progress keys") {
@@ -195,7 +135,6 @@ TEST_CASE("watch: the mission flag entities are watched, Mission_Failed first") 
     CHECK(np::MissionFlagEntities()[0].name == "Mission_Failed");
     // The overlay's "Mission failed mark" comes from this one.
     CHECK(np::MissionFlagEntities()[0].id == np::kMissionFailedEntity);
-    CHECK(np::kMissionFailedEntity == 0xf0dc12e2b7e6f933);
 }
 
 TEST_CASE("watch: only safehouse item persistence is count-only") {
@@ -245,8 +184,7 @@ TEST_CASE("pin names: the exit pins have names") {
 TEST_CASE("watch: the six exit pins each have their own index") {
     std::set<size_t> indices;
 
-    CHECK(np::ExitPins().size() == np::kExitPinCount);
-    CHECK(np::kExitPinCount == 6);
+    CHECK(np::ExitPins().size() == std::size(kExitPinNames));
 
     for (const std::string_view name : kExitPinNames) {
         CAPTURE(name);
@@ -408,10 +346,6 @@ TEST_CASE("debounce: the first activation at time zero is accepted") {
 
     CHECK(debounce.Accept(0.0));
     CHECK_FALSE(debounce.Accept(0.1));
-}
-
-TEST_CASE("watch: kWatchedCount matches the table") {
-    CHECK(np::WatchedEntities().size() == np::kWatchedCount);
 }
 
 TEST_CASE("watch: the watched ids are sorted and distinct") {

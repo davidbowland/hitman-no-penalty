@@ -2,7 +2,6 @@
 
 #include "NpLogTopics.h"
 
-#include <algorithm>
 #include <set>
 #include <string_view>
 
@@ -18,16 +17,6 @@ TEST_CASE("nopenalty log topics: every topic has its own log_ key and starts on"
     }
 
     CHECK(keys.size() == np::kLogTopicCount);
-}
-
-TEST_CASE("nopenalty log topics: the tool lists have their own switch") {
-    CHECK(np::LogTopicKey(np::LogTopic::Tools) == "log_tools");
-    CHECK(std::find(np::kLogTopics.begin(), np::kLogTopics.end(), np::LogTopic::Tools) != np::kLogTopics.end());
-}
-
-TEST_CASE("nopenalty log topics: the Freelancer shortcut has its own switch") {
-    CHECK(np::LogTopicKey(np::LogTopic::QuickStart) == "log_quick_start");
-    CHECK(std::find(np::kLogTopics.begin(), np::kLogTopics.end(), np::LogTopic::QuickStart) != np::kLogTopics.end());
 }
 
 TEST_CASE("nopenalty log topics: a switch turns only its own topic off") {

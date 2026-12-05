@@ -6,11 +6,11 @@ committed.
 
 Usage: scripts/banner.py   (run from anywhere; paths are relative to the repository)
 
-packaging/banner.json holds title, tagline, and shots, a list of four {file, crop} in
-grid order (top-left, top-right, bottom-left, bottom-right). file is a name in
+packaging/banner.json holds title, tagline, and shots, a list of four {file, crop, note}
+in grid order (top-left, top-right, bottom-left, bottom-right). file is a name in
 banner/shots/; crop is [left, top, right, bottom] in screenshot pixels and should be
-close to 16:9. The title box covers each tile's corner nearest the center, so crop so
-that nothing important sits there.
+close to 16:9; note says what the shot shows and isn't drawn. The title box covers each
+tile's corner nearest the center, so crop so that nothing important sits there.
 """
 
 import json

@@ -92,7 +92,7 @@ bool ExitGuard::Arm(int64_t p_NowMs, bool p_ForRestart) {
         return false;
 
     m_ArmForRestart = p_ForRestart;
-    m_Blocks = 0;
+    m_BlockCount = 0;
     m_PairLogged.fill(false);
     m_SafehouseBlocked.fill(false);
     m_DeadlineMs = p_NowMs + kArmWindowMs;
@@ -120,7 +120,7 @@ int64_t ExitGuard::RemainingMs(int64_t p_NowMs) const {
 
 uint32_t ExitGuard::BlockCount() const {
     std::lock_guard s_Lock(m_Mutex);
-    return m_Blocks;
+    return m_BlockCount;
 }
 
 bool ExitGuard::SafehousePending(BlockPair p_Pair) const {
@@ -141,17 +141,17 @@ bool ExitGuard::SafehouseBlocked(BlockPair p_Pair) const {
 
 uint32_t ExitGuard::TakeIncrements() {
     std::lock_guard s_Lock(m_Mutex);
-    return std::exchange(m_Increments, 0u);
+    return std::exchange(m_QueuedIncrements, 0u);
 }
 
 uint32_t ExitGuard::QueuedIncrements() const {
     std::lock_guard s_Lock(m_Mutex);
-    return m_Increments;
+    return m_QueuedIncrements;
 }
 
 bool ExitGuard::InSafehouseVisit() const {
     std::lock_guard s_Lock(m_Mutex);
-    return m_SafehouseVisit && m_SafehousePending.load() != 0;
+    return m_InSafehouseVisit && m_SafehousePending.load() != 0;
 }
 
 void ExitGuard::RestoreSafehouse(int p_Unalert, AlertedAtStart p_AlertedAtStart, bool p_KeepPlayable,
@@ -160,7 +160,7 @@ void ExitGuard::RestoreSafehouse(int p_Unalert, AlertedAtStart p_AlertedAtStart,
     m_SafehouseBlocked.fill(false);
     m_KeepPlayable = p_KeepPlayable;
     m_ForRestart = p_ForRestart;
-    m_SafehouseVisit = false;
+    m_InSafehouseVisit = false;
     m_UnalertAlertedAtStart = p_AlertedAtStart;
     m_Unalert = p_Unalert < 0 && p_Unalert != kNoUnalert ? kUnknownTerritory : p_Unalert;
     m_SafehousePending.store(kAllSafehouseBits);
@@ -230,7 +230,7 @@ ExitGuard::Decision ExitGuard::OnSignal(BlockPair p_Pair, bool p_InMission, bool
 
         // Vanilla counts the failure once per pick event (PickCountsFailure).
         if (p_Pair == BlockPair::SafehousePick && p_CountsFailure) {
-            ++m_Increments;
+            ++m_QueuedIncrements;
             s_Decision.queuedIncrement = true;
         }
 
@@ -257,7 +257,7 @@ ExitGuard::Decision ExitGuard::OnSignal(BlockPair p_Pair, bool p_InMission, bool
         }
 
         s_Decision.firstBlock = true;
-        m_SafehouseVisit = false;
+        m_InSafehouseVisit = false;
         m_UnalertAlertedAtStart = m_MissionAlertedAtStart;
         m_ForRestart = m_ArmForRestart;
         m_KeepPlayable = m_MissionTerritory >= 0;
@@ -267,7 +267,7 @@ ExitGuard::Decision ExitGuard::OnSignal(BlockPair p_Pair, bool p_InMission, bool
     }
 
     s_Decision.block = true;
-    s_Decision.count = ++m_Blocks;
+    s_Decision.count = ++m_BlockCount;
     s_Decision.firstOfPair = !std::exchange(m_PairLogged[static_cast<size_t>(p_Pair) - 1], true);
     return s_Decision;
 }
@@ -279,11 +279,11 @@ ExitGuard::PlayingEffect ExitGuard::OnScenePlaying(bool p_IsSafehouse, bool p_Is
         return PlayingEffect::None;
 
     if (p_IsSafehouse) {
-        if (m_SafehouseVisit)
+        if (m_InSafehouseVisit)
             return PlayingEffect::None;
 
         m_SafehousePlayingMs = p_NowMs;
-        m_SafehouseVisit = true;
+        m_InSafehouseVisit = true;
         return PlayingEffect::SafehousePlaying;
     }
 
@@ -337,7 +337,7 @@ ExitGuard::FirstBlockRecord ExitGuard::GetFirstBlockRecord() const {
 int ExitGuard::TakeUnalert(int64_t p_NowMs) {
     std::lock_guard s_Lock(m_Mutex);
 
-    if (m_Unalert == kNoUnalert || !m_SafehouseVisit ||
+    if (m_Unalert == kNoUnalert || !m_InSafehouseVisit ||
         (m_SafehousePending.load() & SafehouseBit(BlockPair::SafehouseCampaign)) == 0 ||
         p_NowMs - m_SafehousePlayingMs < kUnalertDelayMs)
         return kNoUnalert;
@@ -353,7 +353,7 @@ bool ExitGuard::OnSafehouseCleared() {
 bool ExitGuard::DropRestartProtection() {
     std::lock_guard s_Lock(m_Mutex);
 
-    if (!m_ForRestart || m_SafehouseVisit)
+    if (!m_ForRestart || m_InSafehouseVisit)
         return false;
 
     return ClearSafehouseBits();
@@ -375,7 +375,7 @@ bool ExitGuard::ClearSafehouseBits() {
     if (m_SafehousePending.exchange(0) == 0)
         return false;
 
-    m_SafehouseVisit = false;
+    m_InSafehouseVisit = false;
     return true;
 }
 

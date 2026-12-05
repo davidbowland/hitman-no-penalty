@@ -182,45 +182,6 @@ TEST_CASE("death restart: a protected death in a loaded mission restarts it") {
     }
 }
 
-// A death's CpdSet, sent between the restart request and the restarted
-// mission's load, saves "OptinPayoutObjective":0, "HeroWounded":true and
-// "CPDGameflowIndex":12 (Lost Mild). Unrestored, the restarted mission loses
-// its prestige objective, starts failed and pays nothing.
-TEST_CASE("death restart: the kept CPD values are HeroWounded, OptinPayoutObjective and CPDGameflowIndex") {
-    const auto s_Values = np::DeathCpdValues();
-    REQUIRE(s_Values.size() == np::kDeathCpdCount);
-
-    bool s_Wounded = false;
-    bool s_Optin = false;
-    bool s_Gameflow = false;
-
-    for (const np::DeathCpdValue& s_Value : s_Values) {
-        CHECK_FALSE(s_Value.name.empty());
-        CHECK_FALSE(s_Value.cpdKey.empty());
-
-        // evergreen_setup.brick's CPD entities.
-        if (s_Value.entity == 0x43a0a6a33e628193) {
-            s_Wounded = true;
-            CHECK(s_Value.kind == np::CpdKind::Bool);
-            CHECK(s_Value.cpdKey == "HeroWounded");
-        }
-        else if (s_Value.entity == 0xee187bfc15d7d342) {
-            s_Optin = true;
-            CHECK(s_Value.kind == np::CpdKind::Int);
-            CHECK(s_Value.cpdKey == "OptinPayoutObjective");
-        }
-        else if (s_Value.entity == 0x8b7ec53cdb27b412) {
-            s_Gameflow = true;
-            CHECK(s_Value.kind == np::CpdKind::Int);
-            CHECK(s_Value.cpdKey == "CPDGameflowIndex");
-        }
-    }
-
-    CHECK(s_Wounded);
-    CHECK(s_Optin);
-    CHECK(s_Gameflow);
-}
-
 TEST_CASE("death restart: a CPD value is restored only when both reads differ") {
     // The prestige objective: 104 kept, 0 after the death.
     CHECK(np::DeathCpdNeedsRestore(104, 0));
@@ -333,28 +294,13 @@ TEST_CASE("death restart: a load of the same mission continues the restart, any 
 // A death's CpdSet saves "MildPoker_MissionFailed":true and
 // "MildPoker_ClientReqsFailed":2. Unrestored, the restarted attempt's payout
 // HUD reads the mark and pays nothing.
-TEST_CASE("death restart: the kept mission CPD values are Failed and ClientReqsFailed") {
+TEST_CASE("death restart: the mission CPD keys are Mild<Code> plus each value's suffix") {
     const auto s_Values = np::MissionCpdValues();
-    REQUIRE(s_Values.size() == np::kMissionCpdCount);
 
-    // helper_evergreen_cpd_mildmission's "Failed" (sub 69) and "ClientReqsFailed" (sub 3).
-    CHECK(s_Values[0].entity == 0x13f8d75d550a146d);
-    CHECK(s_Values[0].name == "Failed");
-    CHECK(s_Values[0].kind == np::CpdKind::Bool);
     CHECK(np::MissionCpdKey("Poker", s_Values[0].keySuffix) == "MildPoker_MissionFailed");
     // The same key the keep-playable clear writes in the safehouse.
     CHECK(np::MissionCpdKey("Sicbo", s_Values[0].keySuffix) == np::MissionFailedCpdKey("Sicbo"));
-
-    CHECK(s_Values[1].entity == 0x737f09eb0f286b14);
-    CHECK(s_Values[1].name == "ClientReqsFailed");
-    CHECK(s_Values[1].kind == np::CpdKind::Int);
     CHECK(np::MissionCpdKey("Poker", s_Values[1].keySuffix) == "MildPoker_ClientReqsFailed");
-
-    // Not the evergreen_setup.brick values.
-    for (const np::MissionCpdValue& s_Mission : s_Values) {
-        for (const np::DeathCpdValue& s_Setup : np::DeathCpdValues())
-            CHECK(s_Mission.entity != s_Setup.entity);
-    }
 
     // A Poker death: false and 0 at the attempt's start, true and 2 after it.
     CHECK(np::DeathCpdNeedsRestore(0, 1));

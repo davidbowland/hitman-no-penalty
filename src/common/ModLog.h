@@ -26,7 +26,7 @@ std::filesystem::path ModFile();
 
 // The mod's file logger. Before InitModLog (or if the file could not be
 // opened) it has no sinks and drops messages. Write through Log, LogError and
-// LogTo, never directly (tests/test_log_gates.cpp checks).
+// LogTo, never directly.
 spdlog::logger& ModLog();
 
 // "[<base name>]", the SDK-log prefix set by InitModLog.

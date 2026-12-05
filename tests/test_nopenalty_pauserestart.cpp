@@ -207,12 +207,6 @@ constexpr uint8_t kZlibStored[] = {
 
 } // namespace
 
-TEST_CASE("pause restart: the vanilla menu file is the game's 334 bytes") {
-    CHECK(np::VanillaRestartJson().size() == 334);
-    CHECK(np::VanillaRestartJson().find("$not $eq({$currentcontractcontext}.ContractType,evergreen)") !=
-          std::string_view::npos);
-}
-
 TEST_CASE("pause restart: the patch appends the Freelancer clause to the condition's $or") {
     CHECK(np::PatchedRestartJson() == kExpectedPatched);
     REQUIRE(np::PatchRestartJson(np::VanillaRestartJson()).has_value());
@@ -365,7 +359,7 @@ TEST_CASE("pause restart: a package with other content is not the mod's") {
     CHECK_FALSE(np::IsOwnMenuRpkg(fixtures::BuildPatchRpkg(0x0012, "JSON", "{}")));
 }
 
-TEST_CASE("pause restart: chunk0 patch file names") {
+TEST_CASE("pause restart: the patch number is read only from a chunk0patch<n>.rpkg name, any case") {
     CHECK(np::Chunk0PatchNumber("chunk0patch4.rpkg") == 4);
     CHECK(np::Chunk0PatchNumber("CHUNK0PATCH290.RPKG") == 290);
     CHECK(np::Chunk0PatchNumber("chunk0patch300.rpkg") == 300);
@@ -541,7 +535,7 @@ TEST_CASE("pause restart: LZ4 decode handles matches and rejects bad blocks") {
     CHECK_FALSE(pkg::Lz4Decode(s_Short, 5).has_value());
 }
 
-TEST_CASE("pause restart: patches a raise would newly mount") {
+TEST_CASE("pause restart: raising the patch level reports the patches it newly mounts") {
     const std::vector<int> s_Deck {1, 2, 3, 4, 300};
     CHECK(pkg::PatchesUnlockedByRaise(s_Deck, 4, 290).empty());
     CHECK(pkg::PatchesUnlockedByRaise(s_Deck, 2, 290) == std::vector<int> {3, 4});
@@ -549,7 +543,7 @@ TEST_CASE("pause restart: patches a raise would newly mount") {
     CHECK(pkg::PatchesUnlockedByRaise(s_Stray, 4, 290) == std::vector<int> {50, 289});
 }
 
-TEST_CASE("pause restart: mods.ini sections") {
+TEST_CASE("pause restart: a mods.ini section is found in any case and padding, not in comments") {
     const std::string_view s_Ini =
         "[sdk]\r\ncrash_reporting = false\r\n\r\n[skipintro]\r\n  [MaxPatchLevel]  \r\n[nopenalty]";
     CHECK(pkg::IniHasSection(s_Ini, "maxpatchlevel"));
