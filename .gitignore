@@ -60,6 +60,7 @@ Thumbs.db
 banner/shots/
 build-host*/
 build/
+docs/
 logs/
 scripts/local.env
 third_party/
