@@ -144,7 +144,7 @@ std::string_view ManifestPath(UpdateChannel p_Channel);
   - A dropdown row has `value == nullptr` and no `topic`.
 - **New members** (`NoPenalty.h`):
   - `std::atomic<uint8_t> m_UpdateChannel = 0;  // update_channel`, next to `m_AutoUpdate`.
-  - `bool m_ComboOpen = false;` and `bool m_ComboWasOpen = false;`, next to `m_SettingsDebounce` (render thread only).
+  - `np::TapGuard m_SettingsGuard {np::kTapGuardSeconds};` and `bool m_ComboOpen = false;`, next to `m_SettingsDebounce` (render thread only).
   - The settings list comment at `NoPenalty.h:55` adds `update_channel`.
 - **New `kNpSettings` row**, between `check_for_updates` and `auto_update`. The array goes from 16 to 17 in both declarations (`NoPenalty.h` and `NoPenaltyUi.cpp`):
   - key `update_channel`, no group, label "Update channel"
@@ -162,9 +162,9 @@ std::string_view ManifestPath(UpdateChannel p_Channel);
   - The combo is as wide as its widest label plus `2 * FramePadding.x + GetFrameHeight()`.
   - It keeps the parent indent and disabled state, the help mark, and the tooltip. The tooltip says "Default: Stable" (`choices[0].label`), not "Default: on/off".
 - **Touch.** On the Steam Deck one tap reaches ImGui as two clicks a few milliseconds apart.
-  - Once per frame in `OnDrawUI`, before any section draws: copy `m_ComboOpen` to `m_ComboWasOpen`. If `m_ComboOpen` is set and `!ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopup)`, the popup closed since last frame. Call `m_SettingsDebounce.Accept(now)` so the rest of that tap can't toggle the row the list covered. Then clear `m_ComboOpen`.
-  - Each frame `BeginCombo` returns true sets `m_ComboOpen`. On the frame it opens (`m_ComboWasOpen` is clear), it also calls `m_SettingsDebounce.Accept(now)`, so the opening tap's second click can't choose an item.
-  - The items use `ImGuiSelectableFlags_NoAutoClosePopups`. A selection applies, and the list closes, only when `m_SettingsDebounce.Accept(now)` returns true.
+  - Once per frame in `OnDrawUI`, before any section draws: if `m_ComboOpen` is set and `!ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopup)`, the popup closed since last frame. Arm `m_SettingsGuard` so the rest of that tap can't toggle the row the list covered. Then clear `m_ComboOpen`.
+  - Each frame `BeginCombo` returns true sets `m_ComboOpen`. A choice applies and closes the list on its first click, as in the randomizer's settings, and also arms `m_SettingsGuard`.
+  - A settings checkbox changes only when `m_SettingsGuard` isn't blocking and `m_SettingsDebounce` accepts.
 - **On change**:
   - Write the ini with `SetSetting(kSettings, key, choices[i].value)` and store the index.
   - Log `settings: update_channel = beta (set in the overlay)  // always: settings`.

@@ -303,10 +303,8 @@ void NoPenalty::OnDrawUI(bool p_HasFocus) {
         // On the Steam Deck one tap reaches ImGui as two clicks a few milliseconds apart. A dropdown list open
         // last frame and closed now (by a choice, or a tap outside it): the rest of that tap must not reach the
         // row the list covered. Once per frame, before any section draws.
-        m_ComboWasOpen = m_ComboOpen;
-
         if (m_ComboOpen && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopup))
-            m_SettingsDebounce.Accept(ImGui::GetTime());
+            m_SettingsGuard.Arm(ImGui::GetTime());
 
         m_ComboOpen = false;
         DrawUpdateSection();
@@ -638,7 +636,8 @@ void NoPenalty::DrawSettingRows(NpSection p_Section) {
                 }
             }
 
-            if (s_Changed && m_SettingsDebounce.Accept(ImGui::GetTime())) {
+            if (s_Changed && !m_SettingsGuard.Blocked(ImGui::GetTime()) &&
+                m_SettingsDebounce.Accept(ImGui::GetTime())) {
                 SetSettingBool(kSettings, s_Setting.key, s_On);
                 m_SettingValues[std::string(s_Setting.key)] = s_On;
 
@@ -748,21 +747,15 @@ bool NoPenalty::DrawSettingChoice(const NpSetting& p_Setting) {
     if (!s_Open)
         return s_Hovered;
 
-    // The tap that opened the list: its second click must not choose an item.
-    if (!m_ComboWasOpen)
-        m_SettingsDebounce.Accept(ImGui::GetTime());
-
     m_ComboOpen = true;
     std::optional<size_t> s_Chosen;
 
     for (size_t i = 0; i < s_Choices.size(); ++i) {
         const bool s_Selected = i == s_Current;
 
-        // The list closes only on an accepted press, so a click the debounce drops leaves it open. Accepted
-        // before the check, so any choice guards the rest of its tap.
-        if (ImGui::Selectable(s_Choices[i].label, s_Selected, ImGuiSelectableFlags_NoAutoClosePopups) &&
-            m_SettingsDebounce.Accept(ImGui::GetTime())) {
-            ImGui::CloseCurrentPopup();
+        // The list closes over the rows below it: they ignore the rest of the tap.
+        if (ImGui::Selectable(s_Choices[i].label, s_Selected)) {
+            m_SettingsGuard.Arm(ImGui::GetTime());
 
             if (!s_Selected)
                 s_Chosen = i;
