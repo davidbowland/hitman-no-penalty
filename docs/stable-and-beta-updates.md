@@ -67,10 +67,7 @@ The DLL's URL is per version (`/download/v<version>/<dll>`), so both channels do
 - The setting is `update_channel = stable | beta` and defaults to `stable`. A missing key is written back as `stable`. An unknown value is logged and treated as `stable`. Case and surrounding spaces are ignored.
 - The row sits between "Check for updates" and "Install updates automatically". It's indented under "Check for updates" and grayed out while that's off.
 - The choice list is `np::SettingChoice` (`src/nopenalty/SettingChoice.h`), `np::kUpdateChannels` (`Update.h`) and `np::ChoiceIndex`. NoPenalty's settings rows gain a `choices` field, and `DrawSettingChoice` in `src/nopenalty/NoPenaltyUi.cpp` draws them.
-- On the Steam Deck one tap reaches ImGui as two clicks a few milliseconds apart. The dropdown runs the overlay's tap debounce at three points:
-  - **when the list opens**, so the tap's second click can't choose an item;
-  - **when a choice is made**, and the list closes only on a press the debounce accepts;
-  - **on the first frame after the list closes**, so the rest of that tap can't toggle the row underneath.
+- On the Steam Deck one tap reaches ImGui as two clicks a few milliseconds apart. When the list closes, by a choice or a tap outside it, the settings rows ignore taps for half a second (`np::TapGuard` in `src/common/Debounce.h`), so the rest of that tap can't toggle the row the list covered. The list itself opens and chooses on a single tap, with no debounce.
 
 ## Checking again after a channel change
 

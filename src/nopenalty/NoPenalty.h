@@ -415,8 +415,8 @@ private:
     np::TouchScroll m_Window; // the overlay window (drag to scroll)
     np::Debounce m_MenuButtonDebounce {np::kTapDebounceSeconds};
     np::Debounce m_SettingsDebounce {np::kTapDebounceSeconds};
-    bool m_ComboOpen = false;    // a settings dropdown's list is open this frame
-    bool m_ComboWasOpen = false; // ... and was open last frame (set before the sections draw)
+    np::TapGuard m_SettingsGuard {np::kTapGuardSeconds}; // set when a dropdown list closes
+    bool m_ComboOpen = false;                            // a settings dropdown's list was open in the last frame drawn
     np::Debounce m_FoldDebounce {np::kTapDebounceSeconds};
     bool m_LogsOpen = false;
     bool m_TestingOpen = false;
