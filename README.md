@@ -97,6 +97,14 @@ Environment variables override `local.env`.
 
 `deploy.sh` and `ini-set.sh` refuse to run while the game is running.
 
+### Testing the updater
+
+The updater only offers a release newer than the build, so fake an older version: `scripts/ini-set.sh nopenalty.ini settings test_current_version=0.9.0`. The next check treats the build as 0.9.0 and offers the channel's release: click **Update** in the mod's menu, or with `auto_update` on, it installs at start-up.
+
+- **Stable** checks the release marked Latest. **Beta** checks `beta-channel`, the newest release of either kind. Switch in the mod's menu, or with `scripts/ini-set.sh nopenalty.ini settings update_channel=beta`.
+- The log's `updates:` lines (`scripts/fetch-log.sh`) name the channel and the result.
+- Clear the override afterward, or the next start offers or installs that release again: `scripts/ini-set.sh nopenalty.ini settings test_current_version=`. Reset `update_channel` and `auto_update` too if you changed them.
+
 ### Continuous integration
 
 GitHub Actions (`.github/workflows/pipeline.yaml`, which calls `build.yaml`) runs on every push. It:
