@@ -772,22 +772,39 @@ bool NoPenalty::DrawSettingChoice(const NpSetting& p_Setting) {
 
     SetSetting(kSettings, p_Setting.key, s_Choices[*s_Chosen].value);
 
-    if (p_Setting.choice)
+    const bool s_Channel = p_Setting.choice == &NoPenalty::m_UpdateChannel;
+    np::UpdateStatus s_Status = np::UpdateStatus::Off;
+    bool s_DllMissing = false;
+
+    // The channel is stored and the status read under the lock the update worker decides under (StartUpdateWork),
+    // so either this sees the worker done and starts a check, or the worker sees the new channel and checks it.
+    if (s_Channel) {
+        std::lock_guard s_Lock(m_UpdateMutex);
+        m_UpdateChannel.store(static_cast<uint8_t>(*s_Chosen));
+        s_Status = m_Update.status;
+        s_DllMissing = m_Update.dllMissing;
+    }
+    else if (p_Setting.choice) {
         (this->*p_Setting.choice).store(static_cast<uint8_t>(*s_Chosen));
+    }
 
     Log("settings: {} = {} (set in the overlay)", p_Setting.key, s_Choices[*s_Chosen].value); // always: settings
 
     // A new channel is checked now, as turning on Check for updates does, unless the updater is busy or showing
-    // something the check would replace (a download, the restart prompt, a failed install).
-    if (p_Setting.choice == &NoPenalty::m_UpdateChannel && m_CheckForUpdates.load()) {
-        const np::UpdateStatus s_Status = UpdateSnapshot().status;
-        const bool s_Settled = s_Status == np::UpdateStatus::UpToDate || s_Status == np::UpdateStatus::Available ||
-                               s_Status == np::UpdateStatus::NeedsSdk || s_Status == np::UpdateStatus::CheckFailed;
-
-        if (s_Settled && StartUpdateWork(false))
-            Log("updates: {} changed; checking again", p_Setting.key); // always: updates
+    // something the check would replace (a download, the restart prompt, the steps to put the DLL back).
+    if (s_Channel && m_CheckForUpdates.load()) {
+        if (np::ChannelChangeChecksNow(s_Status, s_DllMissing)) {
+            if (StartUpdateWork(false))
+                Log("updates: {} changed; checking again", p_Setting.key); // always: updates
+            else
+                Log("updates: {} changed; the finishing check or failed install switches to it", // always: updates
+                    p_Setting.key);
+        }
         else if (s_Status == np::UpdateStatus::Checking)
             Log("updates: {} changed; the running check switches to it", p_Setting.key); // always: updates
+        else if (s_Status == np::UpdateStatus::Downloading)
+            Log("updates: {} changed; checked if this install fails, else at the next game start", // always: updates
+                p_Setting.key);
         else
             Log("updates: {} changed; applies at the next check", p_Setting.key); // always: updates
     }

@@ -370,6 +370,30 @@ UpdateSection PickUpdateSection(UpdateStatus p_Status, bool p_JustUpdated) {
     return p_JustUpdated ? UpdateSection::JustUpdated : UpdateSection::Hidden;
 }
 
+bool ChannelChangeChecksNow(UpdateStatus p_Status, bool p_DllMissing) {
+    switch (p_Status) {
+        case UpdateStatus::UpToDate:
+        case UpdateStatus::Available:
+        case UpdateStatus::NeedsSdk:
+        case UpdateStatus::CheckFailed: return true;
+        case UpdateStatus::InstallFailed: return !p_DllMissing;
+        case UpdateStatus::Off:
+        case UpdateStatus::Checking:
+        case UpdateStatus::Downloading:
+        case UpdateStatus::Installed: break;
+    }
+
+    return false;
+}
+
+bool RecheckAfterUpdateWork(bool p_WasInstall, UpdateStatus p_Status, bool p_DllMissing, UpdateChannel p_Checked,
+                            UpdateChannel p_ReleaseChannel, UpdateChannel p_Now) {
+    if (p_Status == UpdateStatus::InstallFailed)
+        return !p_DllMissing && p_ReleaseChannel != p_Now;
+
+    return !p_WasInstall && ChannelChangeChecksNow(p_Status, p_DllMissing) && p_Checked != p_Now;
+}
+
 std::filesystem::path UpdateOldPath(const std::filesystem::path& p_Dll) {
     std::filesystem::path s_Path = p_Dll;
     s_Path += ".old";

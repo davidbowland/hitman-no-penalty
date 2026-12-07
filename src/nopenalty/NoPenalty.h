@@ -237,13 +237,16 @@ private:
     struct UpdateShared {
         np::UpdateStatus status = np::UpdateStatus::Off;
         std::optional<np::UpdateManifest> release; // the channel's newest release, once checked
+        uint8_t releaseChannel = 0;                // the channel release came from (an np::UpdateChannel)
         std::string error;                         // InstallFailed: what to tell the player
         bool dllMissing = false; // InstallFailed: the DLL couldn't be put back, so error says how to; no retry
     };
     void InitUpdates(bool p_ExistingInstall);
     void StopUpdates();
+    // Runs the check (p_Install false) or the install on m_UpdateThread, unless one is running; false when one is.
     bool StartUpdateWork(bool p_Install);
-    void RunUpdateCheck(const std::stop_token& p_Stop);
+    // Returns the channel it checked.
+    uint8_t RunUpdateCheck(const std::stop_token& p_Stop);
     void RunUpdateInstall(const std::stop_token& p_Stop);
     void SetUpdateStatus(np::UpdateStatus p_Status, std::string p_Error = {}, bool p_DllMissing = false);
     UpdateShared UpdateSnapshot();

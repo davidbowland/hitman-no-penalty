@@ -298,7 +298,6 @@ void NoPenalty::StopUpdates() {
         m_UpdateThread.join();
 }
 
-// Runs the check (p_Install false) or the install on m_UpdateThread, unless one is running; false when one is.
 // Init or render thread.
 bool NoPenalty::StartUpdateWork(bool p_Install) {
     if (m_UpdateBusy.exchange(true))
@@ -306,26 +305,57 @@ bool NoPenalty::StartUpdateWork(bool p_Install) {
 
     // The thread before this one has finished (m_UpdateBusy was clear), so replacing it joins at once.
     m_UpdateThread = std::jthread([this, p_Install](std::stop_token p_Stop) {
-        GuardedHook(p_Install ? "update install" : "update check", [&] {
-            if (p_Install)
-                RunUpdateInstall(p_Stop);
-            else
-                RunUpdateCheck(p_Stop);
-        });
+        bool s_Install = p_Install;
 
-        // An exception above may have left the status mid-way.
-        {
-            std::lock_guard s_Lock(m_UpdateMutex);
+        while (true) {
+            // The channel the check used (the current one, should it throw before returning).
+            uint8_t s_Checked = m_UpdateChannel.load();
 
-            if (m_Update.status == np::UpdateStatus::Checking)
-                m_Update.status = np::UpdateStatus::CheckFailed;
-            else if (m_Update.status == np::UpdateStatus::Downloading) {
-                m_Update.status = np::UpdateStatus::InstallFailed;
-                m_Update.error = "Something went wrong while updating. Nothing was changed.";
+            GuardedHook(s_Install ? "update install" : "update check", [&] {
+                if (s_Install)
+                    RunUpdateInstall(p_Stop);
+                else
+                    s_Checked = RunUpdateCheck(p_Stop);
+            });
+
+            uint8_t s_Now;
+            bool s_AfterFailedInstall;
+            {
+                std::lock_guard s_Lock(m_UpdateMutex);
+
+                // An exception above may have left the status mid-way.
+                if (m_Update.status == np::UpdateStatus::Checking)
+                    m_Update.status = np::UpdateStatus::CheckFailed;
+                else if (m_Update.status == np::UpdateStatus::Downloading) {
+                    m_Update.status = np::UpdateStatus::InstallFailed;
+                    m_Update.error = "Something went wrong while updating. Nothing was changed.";
+                    m_Update.dllMissing = false;
+                }
+
+                // A channel change after the work's last look at it isn't lost: the overlay stores the channel and
+                // reads the status under this lock, so either it saw this worker done (busy clear) and starts its
+                // own check, or this sees the new channel here and checks it.
+                s_Now = m_UpdateChannel.load();
+                s_AfterFailedInstall = m_Update.status == np::UpdateStatus::InstallFailed;
+                const bool s_Again = np::RecheckAfterUpdateWork(
+                    s_Install, m_Update.status, m_Update.dllMissing, static_cast<np::UpdateChannel>(s_Checked),
+                    static_cast<np::UpdateChannel>(m_Update.releaseChannel), static_cast<np::UpdateChannel>(s_Now));
+
+                if (p_Stop.stop_requested() || !s_Again) {
+                    m_UpdateBusy.store(false);
+                    return;
+                }
             }
-        }
 
-        m_UpdateBusy.store(false);
+            if (s_AfterFailedInstall)
+                Log("updates: the old channel's release failed to install; checking the {} channel", // always: updates
+                    ChannelName(static_cast<np::UpdateChannel>(s_Now)));
+            else
+                Log("updates: the channel changed as the check finished; checking the {} channel", // always: updates
+                    ChannelName(static_cast<np::UpdateChannel>(s_Now)));
+
+            s_Install = false;
+        }
     });
     return true;
 }
@@ -342,7 +372,7 @@ NoPenalty::UpdateShared NoPenalty::UpdateSnapshot() {
     return m_Update;
 }
 
-void NoPenalty::RunUpdateCheck(const std::stop_token& p_Stop) {
+uint8_t NoPenalty::RunUpdateCheck(const std::stop_token& p_Stop) {
     SetUpdateStatus(np::UpdateStatus::Checking);
 
     // A channel changed while the manifest downloads is checked instead, so the result always matches the
@@ -370,7 +400,7 @@ void NoPenalty::RunUpdateCheck(const std::stop_token& p_Stop) {
         Log("updates: couldn't check the {} channel for updates: {}", s_ChannelName, // always: updates
             s_Response.error);
         SetUpdateStatus(np::UpdateStatus::CheckFailed);
-        return;
+        return s_Asked;
     }
 
     std::string s_Why;
@@ -379,7 +409,7 @@ void NoPenalty::RunUpdateCheck(const std::stop_token& p_Stop) {
     if (!s_Release) {
         LogError("updates: the {} channel's manifest is unreadable: {}", s_ChannelName, s_Why);
         SetUpdateStatus(np::UpdateStatus::CheckFailed);
-        return;
+        return s_Asked;
     }
 
     // A channel changed since the download: start over on it rather than offer or install the old one's release.
@@ -391,6 +421,7 @@ void NoPenalty::RunUpdateCheck(const std::stop_token& p_Stop) {
     {
         std::lock_guard s_Lock(m_UpdateMutex);
         m_Update.release = s_Release;
+        m_Update.releaseChannel = s_Asked;
     }
 
     const std::string s_Newest = np::VersionText(s_Release->version);
@@ -400,13 +431,13 @@ void NoPenalty::RunUpdateCheck(const std::stop_token& p_Stop) {
             Log("updates: up to date on the {} channel (the newest release is {})", s_ChannelName, // always: updates
                 s_Newest);
             SetUpdateStatus(np::UpdateStatus::UpToDate);
-            return;
+            return s_Asked;
 
         case np::UpdateOffer::NeedsSdk:
             Log("updates: {} is out on the {} channel but needs ZHMModSDK {} or newer", // always: updates
                 s_Newest, s_ChannelName, np::VersionText(s_Release->minSdk));
             SetUpdateStatus(np::UpdateStatus::NeedsSdk);
-            return;
+            return s_Asked;
 
         case np::UpdateOffer::Available: break;
     }
@@ -414,12 +445,13 @@ void NoPenalty::RunUpdateCheck(const std::stop_token& p_Stop) {
     if (!m_AutoUpdate.load()) {
         Log("updates: {} is out on the {} channel", s_Newest, s_ChannelName); // always: updates
         SetUpdateStatus(np::UpdateStatus::Available);
-        return;
+        return s_Asked;
     }
 
     Log("updates: {} is out on the {} channel; installing it (auto_update is on)", // always: updates
         s_Newest, s_ChannelName);
     RunUpdateInstall(p_Stop);
+    return s_Asked;
 }
 
 void NoPenalty::RunUpdateInstall(const std::stop_token& p_Stop) {

@@ -250,6 +250,66 @@ TEST_CASE("update: PickUpdateSection follows the updater's status, else shows a 
     }
 }
 
+TEST_CASE("update: ChannelChangeChecksNow checks after a finished check or a failed install with the DLL in place") {
+    for (const UpdateStatus s_Status :
+         {UpdateStatus::UpToDate, UpdateStatus::Available, UpdateStatus::NeedsSdk, UpdateStatus::CheckFailed}) {
+        CAPTURE(static_cast<int>(s_Status));
+        CHECK(np::ChannelChangeChecksNow(s_Status, false));
+    }
+
+    CHECK(np::ChannelChangeChecksNow(UpdateStatus::InstallFailed, false));
+    // The steps to put the DLL back stay shown.
+    CHECK_FALSE(np::ChannelChangeChecksNow(UpdateStatus::InstallFailed, true));
+
+    for (const UpdateStatus s_Status :
+         {UpdateStatus::Off, UpdateStatus::Checking, UpdateStatus::Downloading, UpdateStatus::Installed}) {
+        CAPTURE(static_cast<int>(s_Status));
+        CHECK_FALSE(np::ChannelChangeChecksNow(s_Status, false));
+    }
+}
+
+TEST_CASE("update: RecheckAfterUpdateWork checks again only when the channel moved past the work's result") {
+    using np::UpdateChannel;
+    constexpr UpdateChannel s_Stable = UpdateChannel::Stable;
+    constexpr UpdateChannel s_Beta = UpdateChannel::Beta;
+
+    SUBCASE("a finished check of the old channel checks again") {
+        for (const UpdateStatus s_Status :
+             {UpdateStatus::UpToDate, UpdateStatus::Available, UpdateStatus::NeedsSdk, UpdateStatus::CheckFailed}) {
+            CAPTURE(static_cast<int>(s_Status));
+            CHECK(np::RecheckAfterUpdateWork(false, s_Status, false, s_Stable, s_Stable, s_Beta));
+            CHECK_FALSE(np::RecheckAfterUpdateWork(false, s_Status, false, s_Beta, s_Stable, s_Beta));
+        }
+    }
+
+    SUBCASE("a failed install of the old channel's release checks the new one, after a check or an install") {
+        for (const bool s_WasInstall : {false, true}) {
+            CAPTURE(s_WasInstall);
+            CHECK(np::RecheckAfterUpdateWork(s_WasInstall, UpdateStatus::InstallFailed, false, s_Stable, s_Stable,
+                                             s_Beta));
+            CHECK_FALSE(
+                np::RecheckAfterUpdateWork(s_WasInstall, UpdateStatus::InstallFailed, false, s_Beta, s_Beta, s_Beta));
+            // The steps to put the DLL back stay shown.
+            CHECK_FALSE(np::RecheckAfterUpdateWork(s_WasInstall, UpdateStatus::InstallFailed, true, s_Stable, s_Stable,
+                                                   s_Beta));
+        }
+    }
+
+    SUBCASE("an install that didn't fail doesn't check") {
+        CHECK_FALSE(np::RecheckAfterUpdateWork(true, UpdateStatus::Installed, false, s_Stable, s_Stable, s_Beta));
+        CHECK_FALSE(np::RecheckAfterUpdateWork(false, UpdateStatus::Installed, false, s_Stable, s_Stable, s_Beta));
+        // An install with nothing to install leaves the status as it was.
+        CHECK_FALSE(np::RecheckAfterUpdateWork(true, UpdateStatus::Available, false, s_Stable, s_Stable, s_Beta));
+    }
+
+    SUBCASE("a status mid-way doesn't check") {
+        for (const UpdateStatus s_Status : {UpdateStatus::Off, UpdateStatus::Checking, UpdateStatus::Downloading}) {
+            CAPTURE(static_cast<int>(s_Status));
+            CHECK_FALSE(np::RecheckAfterUpdateWork(false, s_Status, false, s_Stable, s_Stable, s_Beta));
+        }
+    }
+}
+
 TEST_CASE("update: InstallUpdate swaps the DLL and keeps the old one as .old") {
     TempDir s_Dir;
     const auto s_Dll = s_Dir.path / "NoPenalty.dll";

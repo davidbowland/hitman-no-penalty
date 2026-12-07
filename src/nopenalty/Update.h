@@ -124,6 +124,16 @@ enum class UpdateSection : uint8_t {
 
 UpdateSection PickUpdateSection(UpdateStatus p_Status, bool p_JustUpdated);
 
+// Whether a channel change is checked at once: the updater shows a finished check, or a failed install that left
+// the DLL in place. Not while it checks or downloads, after an install, or while it says how to put the DLL back.
+bool ChannelChangeChecksNow(UpdateStatus p_Status, bool p_DllMissing);
+
+// Whether the update worker checks again as its check (p_WasInstall false) or install ends, because the channel
+// moved on: a finished check of p_Checked, or a failed install (DLL in place) of p_ReleaseChannel's release, when
+// p_Now differs. A check leaves the channels matching, so this can't repeat.
+bool RecheckAfterUpdateWork(bool p_WasInstall, UpdateStatus p_Status, bool p_DllMissing, UpdateChannel p_Checked,
+                            UpdateChannel p_ReleaseChannel, UpdateChannel p_Now);
+
 // p_Dll with ".old" or ".new" added ("NoPenalty.dll.old").
 std::filesystem::path UpdateOldPath(const std::filesystem::path& p_Dll);
 std::filesystem::path UpdateNewPath(const std::filesystem::path& p_Dll);
