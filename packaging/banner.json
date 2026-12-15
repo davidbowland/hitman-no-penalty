@@ -1,10 +1,40 @@
 {
   "title": "NoPenalty",
   "tagline": "Freelancer without the penalties",
-  "shots": [
-    { "file": "settings-menu.jpg", "crop": [20, 58, 999, 609], "note": "settings window" },
-    { "file": "restart-menu-option.jpg", "crop": [20, 60, 660, 420], "note": "Restart in the pause menu" },
-    { "file": "enable-hardcore-mode.jpg", "crop": [160, 100, 1120, 640], "note": "hardcore switch in the safehouse" },
-    { "file": "successful-version-update.jpg", "crop": [560, 130, 1280, 535], "note": "update notice" }
+  "banners": [
+    {
+      "name": "banner",
+      "size": [1920, 1080],
+      "grid": [2, 2],
+      "box": [700, 250],
+      "title_size": 128,
+      "tagline_size": 44,
+      "shots": [
+        { "file": "settings-menu.jpg", "crop": [20, 58, 999, 609] },
+        { "file": "restart-menu-option.jpg", "crop": [20, 60, 660, 420] },
+        { "file": "enable-hardcore-mode.jpg", "crop": [160, 100, 1120, 640] },
+        { "file": "showdown-reminder-alert.jpg", "crop": [400, 215, 1280, 710] }
+      ]
+    },
+    {
+      "name": "banner-1300x372",
+      "size": [1300, 372],
+      "grid": [3, 2],
+      "gap": 4,
+      "bar": 6,
+      "pad": 28,
+      "line_gap": 12,
+      "box": [480, 150],
+      "title_size": 64,
+      "tagline_size": 26,
+      "shots": [
+        { "file": "settings-menu.jpg", "crop": [60, 60, 700, 334] },
+        { "file": "restart-menu-option.jpg", "crop": [10, 180, 650, 454] },
+        { "file": "showdown-reminder-alert.jpg", "crop": [700, 190, 1280, 438] },
+        { "file": "version-update-notification.jpg", "crop": [700, 100, 1280, 348] },
+        { "file": "enable-hardcore-mode.jpg", "crop": [390, 345, 890, 559] },
+        { "file": "successful-version-update.jpg", "crop": [700, 150, 1280, 398] }
+      ]
+    }
   ]
 }
