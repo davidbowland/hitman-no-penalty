@@ -46,7 +46,7 @@ NoPenalty checks for updates when the game starts. Install them with one click i
 ## Troubleshooting
 
 - **Logs**: `Retail/mods/NoPenalty.log`, and `NoPenalty.prev.log` for the session before.
-- **Reporting a bug**: [open an issue](../../issues), attach both logs, and say what you did and roughly when. Logs can hold your profile data, so check them before you share them.
+- **Reporting a bug**: [fill in the bug report form](../../issues/new?template=bug_report.yml) and attach both logs. Copy them before you start the game again: after two more launches, the session with the bug is gone. Logs can hold your profile data, so check them before you share them.
 - **Advanced settings**: **Logs** only changes what goes in the log. Leave **Testing tools** off when you play; they can fill the log.
 - **The mod does nothing**: restart the game after turning it on in the SDK's mod list.
 - **Leftover files**: `nopenalty-pending-*.txt` and `NoPenalty.dll.old` clean themselves up. Leave them alone.
