@@ -157,8 +157,9 @@ RangeChoice ReconcileRange(ReportRange p_Selected, bool p_Picked, const ReportLo
 // - p_UsernameLeaf (the Windows user name) wherever it is a whole word, ignoring ASCII case, when it has at least
 //   4 characters. A letter right after a backslash starts a word, for JSON escapes such as "\nbobby";
 // - the string value of every JSON member whose key ends in UserId, ProfileId, PlayerId or AccountId (ignoring
-//   case, any spacing around the colon, quotes escaped or not) becomes "<redacted>". A value not closed on its own
-//   line is kept.
+//   case, any spacing around the colon, quotes escaped or not) becomes "<redacted>", as does a number value. A
+//   string value not closed on its line is redacted to the line's end, and on through each continuation line
+//   ("… part i/n: ") until it closes.
 std::string Redact(std::string_view p_Text, std::string_view p_UsernameLeaf);
 
 // --- Outcomes ---
@@ -202,12 +203,13 @@ struct ReportContext {
     std::string modVersion; // "1.6.2"
     std::string sdkVersion; // ZHMModSDK's
     std::string gameVersion;
-    std::string platform;                                      // "Windows", or "Linux (Proton, Wine 9.0)"
-    std::string where;                                         // WhereText
-    LocalTime localTime {};                                    // when the report was made
-    int utcOffsetMinutes = 0;                                  // local time minus UTC
-    std::vector<std::pair<std::string, std::string>> settings; // key, value; kNpSettings order
-    std::string pauseRestart, quickStart;                      // the overlay's status strings; empty: off
+    std::string platform;     // "Windows", or "Linux (Proton, Wine 9.0)"
+    std::string where;        // WhereText
+    LocalTime localTime {};   // when the report was made
+    int utcOffsetMinutes = 0; // local time minus UTC
+    std::vector<std::pair<std::string, std::string>>
+        settings;                         // key, value; kNpSettings order, then test_current_version when set
+    std::string pauseRestart, quickStart; // the overlay's status strings; empty: off
     OutcomeSummary outcomes;
     std::optional<std::vector<std::string>> otherMods; // EnabledMods(mods.ini); empty optional: unreadable
 };
@@ -287,8 +289,11 @@ struct FailureMessage {
 // names no drive.
 FailureMessage FailureText(ReportError p_Error, char p_Drive);
 
-// The drive FailureText names: p_Drive on Windows, 0 under Proton (p_Platform from PlatformText starts with "Linux"
-// or "Steam Deck"), where Windows' drive letter isn't the disk the player has to free up.
+// Proton on Steam Deck or another Linux: p_Platform, from PlatformText, starts with "Steam Deck" or "Linux".
+bool IsProton(std::string_view p_Platform);
+
+// The drive FailureText names: p_Drive on Windows, 0 under Proton, where Windows' drive letter isn't the disk the
+// player has to free up.
 char FailureDrive(std::string_view p_Platform, char p_Drive);
 
 // Where the Create button is: never pressed (or stopped), making the report, done, or failed.

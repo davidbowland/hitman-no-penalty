@@ -35,7 +35,7 @@ using namespace npglue;
 namespace {
 
 // A log is capped at 8 MiB of topic lines as it is written (ModLog.cpp); 32 MiB is headroom for the always-on
-// lines past that cap. A bigger file is not read.
+// lines past that cap. Of a bigger file, only the last 32 MiB is read.
 constexpr uint64_t kMaxLogBytes = 32ull << 20;
 // ReadFile's and WriteFile's chunk.
 constexpr DWORD kIoChunk = 1u << 20;
@@ -72,13 +72,14 @@ private:
 };
 
 struct FileRead {
-    bool ok = false; // read whole, or missing (bytes empty)
+    bool ok = false;  // read, or missing (bytes empty)
+    bool cut = false; // over kMaxLogBytes: bytes hold its last complete lines up to that size
     std::string bytes;
 };
 
 // A file's bytes, opened for shared reads, writes and deletes: the logger keeps its log open for writing, and a
-// read must not stop it. A missing file reads as empty; one that can't be opened or read, or is over kMaxLogBytes,
-// is not ok.
+// read must not stop it. A missing file reads as empty; one that can't be opened or read is not ok. Of one over
+// kMaxLogBytes, only the end is read, from the first line start in its last kMaxLogBytes.
 FileRead ReadSharedFile(const std::filesystem::path& p_Path) {
     FileRead s_Read;
     const FileHandle s_File(CreateFileW(p_Path.c_str(), GENERIC_READ,
@@ -93,12 +94,24 @@ FileRead ReadSharedFile(const std::filesystem::path& p_Path) {
 
     LARGE_INTEGER s_Size {};
 
-    if (!GetFileSizeEx(s_File.get(), &s_Size) || s_Size.QuadPart < 0 ||
-        static_cast<uint64_t>(s_Size.QuadPart) > kMaxLogBytes)
+    if (!GetFileSizeEx(s_File.get(), &s_Size) || s_Size.QuadPart < 0)
         return s_Read;
 
     // The size when opened: lines written after it wait for the next read.
-    s_Read.bytes.resize(static_cast<size_t>(s_Size.QuadPart));
+    uint64_t s_Length = static_cast<uint64_t>(s_Size.QuadPart);
+
+    if (s_Length > kMaxLogBytes) {
+        LARGE_INTEGER s_Skip {};
+        s_Skip.QuadPart = static_cast<LONGLONG>(s_Length - kMaxLogBytes);
+
+        if (!SetFilePointerEx(s_File.get(), s_Skip, nullptr, FILE_BEGIN))
+            return s_Read;
+
+        s_Length = kMaxLogBytes;
+        s_Read.cut = true;
+    }
+
+    s_Read.bytes.resize(static_cast<size_t>(s_Length));
     size_t s_At = 0;
 
     while (s_At < s_Read.bytes.size()) {
@@ -115,6 +128,13 @@ FileRead ReadSharedFile(const std::filesystem::path& p_Path) {
     }
 
     s_Read.bytes.resize(s_At);
+
+    // The read starts mid-line: the partial first line goes.
+    if (s_Read.cut) {
+        const size_t s_LineEnd = s_Read.bytes.find('\n');
+        s_Read.bytes.erase(0, s_LineEnd == std::string::npos ? s_Read.bytes.size() : s_LineEnd + 1);
+    }
+
     s_Read.ok = true;
     return s_Read;
 }
@@ -122,6 +142,9 @@ FileRead ReadSharedFile(const std::filesystem::path& p_Path) {
 // Both logs' text. np::Parse's views point into it, so it is not moved once parsed.
 struct ReportLogText {
     bool ok = false; // both logs were read (a missing one reads as empty)
+    // A log was over kMaxLogBytes and only its end was read; it went past the topic cap too.
+    bool currentCut = false;
+    bool previousCut = false;
     std::string current;
     std::optional<std::string> previous; // empty when missing or empty
 };
@@ -144,6 +167,8 @@ void ReadReportLogs(ReportLogText& p_Logs) {
     if (!p_Logs.ok)
         return;
 
+    p_Logs.currentCut = s_Current.cut;
+    p_Logs.previousCut = s_Previous.cut;
     p_Logs.current = np::CompleteLines(std::move(s_Current.bytes));
 
     if (!s_Previous.bytes.empty())
@@ -156,7 +181,15 @@ np::ParsedLogs ParseReportLogs(const ReportLogText& p_Logs) {
     if (p_Logs.previous)
         s_View.previous = *p_Logs.previous;
 
-    return np::Parse(s_View);
+    np::ParsedLogs s_Parsed = np::Parse(s_View);
+
+    // A log that big went past the topic cap, though its "log truncated at" line was in the part left unread.
+    s_Parsed.current.truncated = s_Parsed.current.truncated || p_Logs.currentCut;
+
+    if (s_Parsed.previous)
+        s_Parsed.previous->truncated = s_Parsed.previous->truncated || p_Logs.previousCut;
+
+    return s_Parsed;
 }
 
 std::string Utf8(const std::filesystem::path& p_Path) {
@@ -439,9 +472,9 @@ NoPenalty::ReportInputs NoPenalty::SnapshotReportInputs() {
     return s_Inputs;
 }
 
-bool NoPenalty::StartReport() {
+void NoPenalty::StartReport() {
     if (m_ReportBusy.exchange(true))
-        return false;
+        return;
 
     m_ReportOpenFailed = false;
 
@@ -461,7 +494,7 @@ bool NoPenalty::StartReport() {
 
             if (!np::BeginReport(m_ReportState, ImGui::GetTime())) {
                 m_ReportBusy.store(false);
-                return false;
+                return;
             }
         }
 
@@ -490,15 +523,11 @@ bool NoPenalty::StartReport() {
     catch (const std::exception& e) {
         LogError("bug report: failed: the thread couldn't start: {}", e.what());
         s_Fail();
-        return false;
     }
     catch (...) {
         LogError("bug report: failed: the thread couldn't start: unknown exception");
         s_Fail();
-        return false;
     }
-
-    return true;
 }
 
 // m_ReportThread. Reads only p_Inputs and the files. Every return sets Created, Failed or Idle, and clears

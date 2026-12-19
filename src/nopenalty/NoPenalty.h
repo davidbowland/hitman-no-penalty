@@ -39,7 +39,6 @@
 #include <system_error>
 #include <string_view>
 #include <thread>
-#include <utility>
 #include <vector>
 
 class ZAchievementManagerSimple;
@@ -295,9 +294,9 @@ private:
     // Render thread: reads both logs on m_ReportScanThread and keeps their summary in m_ReportSummary for the fold's
     // choices, unless a read is under way.
     void StartReportScan();
-    // Render thread: makes the report file on m_ReportThread from what the fold shows now. False when one is being
-    // made, or (with the state Failed) when the thread can't start.
-    bool StartReport();
+    // Render thread: makes the report file on m_ReportThread from what the fold shows now. Does nothing while one is
+    // being made; the state is Failed when the thread can't start.
+    void StartReport();
     void RunReport(const ReportInputs& p_Inputs, const std::stop_token& p_Stop);
     // The destructor, first: stops the report and the read and waits for them.
     void StopReport();

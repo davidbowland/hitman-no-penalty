@@ -383,7 +383,7 @@ public:
             s_Total += s_Line.size() + 1;
 
         if (s_Total <= kMaxSliceBytes)
-            return JoinRange(0, m_Lines.size(), {});
+            return JoinRange(0, m_Lines.size());
 
         constexpr std::string_view s_Why = " to keep the file small";
         // Room for the marker at its longest: the most lines it can name.
@@ -408,21 +408,23 @@ public:
             --s_Tail;
         }
 
-        std::string s_Out = JoinRange(0, p_Keep, {});
+        std::string s_Out = JoinRange(0, p_Keep);
         s_Out += LeftOutLine(s_Tail - p_Keep, s_Why);
         s_Out += '\n';
-        s_Out += JoinRange(s_Tail, m_Lines.size(), {});
+        s_Out += JoinRange(s_Tail, m_Lines.size());
         return s_Out;
     }
 
 private:
-    std::string JoinRange(size_t p_Begin, size_t p_End, std::string p_Out) const {
+    std::string JoinRange(size_t p_Begin, size_t p_End) const {
+        std::string s_Out;
+
         for (size_t s_Index = p_Begin; s_Index < p_End; ++s_Index) {
-            p_Out.append(m_Lines[s_Index]);
-            p_Out += '\n';
+            s_Out.append(m_Lines[s_Index]);
+            s_Out += '\n';
         }
 
-        return p_Out;
+        return s_Out;
     }
 
     std::vector<std::string_view> m_Lines;
@@ -642,9 +644,9 @@ size_t PayloadAfterBreak(std::string_view p_Text, size_t p_At) {
     return ContinuationPayload(p_Text, s_Next);
 }
 
-// The string value of every JSON member whose key ends in an account id key becomes "<redacted>". A value still open
-// at the end of its line is redacted through that end, and on into each continuation line after it ("… part 2/3: ")
-// up to its closing quote: logs cut long texts into parts anywhere inside a string.
+// The string or number value of every JSON member whose key ends in an account id key becomes "<redacted>". A
+// string value still open at the end of its line is redacted through that end, and on into each continuation line
+// after it ("… part 2/3: ") up to its closing quote: logs cut long texts into parts anywhere inside a string.
 std::string RedactAccountIds(std::string_view p_Text) {
     static constexpr std::string_view s_Suffixes[] = {"userid", "profileid", "playerid", "accountid"};
     std::string s_Out;
@@ -771,6 +773,19 @@ std::string RedactAccountIds(std::string_view p_Text) {
                         ++s_End;
                     }
 
+                    s_Copied = s_End;
+                    s_At = s_End;
+                    s_Matched = true;
+                }
+                else if (s_Cursor < p_Text.size() && (IsDigit(p_Text[s_Cursor]) || p_Text[s_Cursor] == '-')) {
+                    // A number (a Steam id, say): its digits go.
+                    size_t s_End = s_Cursor + 1;
+
+                    while (s_End < p_Text.size() && IsDigit(p_Text[s_End]))
+                        ++s_End;
+
+                    s_Out.append(p_Text.substr(s_Copied, s_Cursor - s_Copied));
+                    s_Out += "<redacted>";
                     s_Copied = s_End;
                     s_At = s_End;
                     s_Matched = true;
@@ -1178,7 +1193,7 @@ std::string ReportText(const ReportContext& p_Context, std::string_view p_Descri
                          (s_Part.log->truncated ? "yes" : "no"));
     }
 
-    s_Out += "Log hit its 8 MiB cap: " + (s_Caps.empty() ? std::string("no log used") : Joined(s_Caps, ", ")) + "\n";
+    s_Out += "Log hit its size cap: " + (s_Caps.empty() ? std::string("no log used") : Joined(s_Caps, ", ")) + "\n";
 
     const std::string s_Outcomes = OutcomeLine(p_Context.outcomes);
     s_Out += "This launch's last outcomes: " + s_Outcomes.substr(std::string_view("outcomes: ").size()) + "\n";
@@ -1341,8 +1356,12 @@ FailureMessage FailureText(ReportError p_Error, char p_Drive) {
     return {"Something went wrong while saving.", std::string(kOtherHelper)};
 }
 
+bool IsProton(std::string_view p_Platform) {
+    return p_Platform.starts_with("Steam Deck") || p_Platform.starts_with("Linux");
+}
+
 char FailureDrive(std::string_view p_Platform, char p_Drive) {
-    return p_Platform.starts_with("Linux") || p_Platform.starts_with("Steam Deck") ? '\0' : p_Drive;
+    return IsProton(p_Platform) ? '\0' : p_Drive;
 }
 
 bool ReportBusy(const ReportState& p_State) {

@@ -569,7 +569,7 @@ TEST_CASE("bug report: account id values in JSON become <redacted>") {
     CHECK(np::Redact("{\"OwnerProfileId\":\"p1\",\"PlayerId\": \"p2\",\"steamAccountID\":\"p3\"}", "") ==
           "{\"OwnerProfileId\":\"<redacted>\",\"PlayerId\": \"<redacted>\",\"steamAccountID\":\"<redacted>\"}");
     CHECK(np::Redact("\"{\\\"UserId\\\":\\\"guid\\\"}\"", "") == "\"{\\\"UserId\\\":\\\"<redacted>\\\"}\"");
-    CHECK(np::Redact("{\"UserId\":42,\"UserIdx\":\"keep\"}", "") == "{\"UserId\":42,\"UserIdx\":\"keep\"}");
+    CHECK(np::Redact("{\"UserIdx\":\"keep\"}", "") == "{\"UserIdx\":\"keep\"}");
 }
 
 TEST_CASE("bug report: an account id in an event logged in parts is redacted") {
@@ -588,6 +588,14 @@ TEST_CASE("bug report: an account id in an event logged in parts is redacted") {
     const std::string s_Redacted = np::Redact(s_Log, "");
     CHECK_FALSE(Has(s_Redacted, "abc-secret-123"));
     CHECK(Has(s_Redacted, "\"UserId\":\"<redacted>\""));
+}
+
+TEST_CASE("bug report: a number account id value becomes <redacted>") {
+    CHECK(np::Redact("{\"ProfileId\":76561198012345678,\"Score\":42}", "") ==
+          "{\"ProfileId\":<redacted>,\"Score\":42}");
+    CHECK(np::Redact("{\"PlayerId\": -12}", "") == "{\"PlayerId\": <redacted>}");
+    CHECK(np::Redact("{\\\"UserId\\\":123}", "") == "{\\\"UserId\\\":<redacted>}");
+    CHECK(np::Redact("{\"UserId\":null,\"AccountId\":true}", "") == "{\"UserId\":null,\"AccountId\":true}");
 }
 
 TEST_CASE("bug report: an account id value ends at its own closing quote, or at the end of its line") {
@@ -770,7 +778,7 @@ TEST_CASE("bug report: report text carries the details and the slice") {
     CHECK(Has(s_Text, "Where: " + std::string(kMiami) + " (Freelancer mission)\n"));
     CHECK(Has(s_Text, "Show Restart: on\n"));
     CHECK(Has(s_Text, "Freelancer shortcut: off\n"));
-    CHECK(Has(s_Text, "Log hit its 8 MiB cap: this launch no\n"));
+    CHECK(Has(s_Text, "Log hit its size cap: this launch no\n"));
     CHECK(Has(s_Text, "This launch's last outcomes: exit the mission restarted after blocking the penalty; "));
     CHECK(Has(s_Text, "  restart at 2026-12-18 21:36:00: death restart: restarting\n"));
     CHECK_FALSE(Has(s_Text, "kept items at"));
@@ -806,11 +814,11 @@ TEST_CASE("bug report: the cap line covers each log the slice uses") {
 
     // The mission is in the previous log: both logs are used.
     CHECK(Has(np::ReportText(s_Context, "", ReportRange::LastMission, "", s_Logs, ""),
-              "Log hit its 8 MiB cap: previous launch yes, this launch no\n"));
+              "Log hit its size cap: previous launch yes, this launch no\n"));
     CHECK(Has(np::ReportText(s_Context, "", ReportRange::ThisLaunch, "", s_Logs, ""),
-              "Log hit its 8 MiB cap: this launch no\n"));
+              "Log hit its size cap: this launch no\n"));
     CHECK(Has(np::ReportText(s_Context, "", ReportRange::PreviousLaunch, "", s_Logs, ""),
-              "Log hit its 8 MiB cap: previous launch yes\n"));
+              "Log hit its size cap: previous launch yes\n"));
 }
 
 TEST_CASE("bug report: the user name is redacted everywhere in the report but the description") {

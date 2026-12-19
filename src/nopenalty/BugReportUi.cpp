@@ -42,12 +42,6 @@ constexpr std::string_view kDeckFolderHint =
 constexpr std::string_view kOpenFailed = "Couldn't open it. The file is in the folder above.";
 constexpr std::string_view kDeckKeyboardHint = "On Steam Deck, press STEAM + X for the keyboard.";
 
-// Steam Deck or another Linux under Proton, where Wine's Explorer opens over the game in gamescope and can trap the
-// player there.
-bool DeckOrLinux(std::string_view p_Platform) {
-    return p_Platform.starts_with("Steam Deck") || p_Platform.starts_with("Linux");
-}
-
 // The text after a path's last slash.
 std::string_view FileNameOf(std::string_view p_Path) {
     const size_t s_Slash = p_Path.find_last_of("\\/");
@@ -103,7 +97,7 @@ void NoPenalty::DrawReportSection() {
 
     ImGui::TextUnformatted("What happened");
 
-    if (DeckOrLinux(m_Platform))
+    if (np::IsProton(m_Platform))
         np::WrappedTextAvail(kDeckKeyboardHint, &s_Dim);
 
     {
@@ -221,7 +215,7 @@ void NoPenalty::DrawReportResult(const np::ReportState& p_State) {
             ImGui::InputText("##np-report-folder", s_Folder.data(), s_Folder.size() + 1, ImGuiInputTextFlags_ReadOnly);
 
             // No Open folder there: the path and the Desktop Mode steps instead.
-            if (DeckOrLinux(m_Platform)) {
+            if (np::IsProton(m_Platform)) {
                 np::WrappedText(kDeckFolderHint, p_Width, &ImGui::GetStyle().Colors[ImGuiCol_TextDisabled]);
             }
             else {
