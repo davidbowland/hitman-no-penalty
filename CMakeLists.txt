@@ -41,7 +41,8 @@ add_library(NoPenalty SHARED ${NP_SOURCES} ${COMMON_SOURCES})
 target_include_directories(NoPenalty PRIVATE "${SRC}/nopenalty" "${SRC}/common")
 target_include_directories(NoPenalty SYSTEM PRIVATE "${directx_headers_SOURCE_DIR}/include")
 # The updater (UpdateGlue.cpp) downloads with WinHTTP, checks the SHA-256 with BCrypt and opens links with the shell.
-target_link_libraries(NoPenalty PRIVATE ZHMModSDK implot winhttp bcrypt shell32)
+# The bug report (BugReportGlue.cpp) reads the game's version with the version library.
+target_link_libraries(NoPenalty PRIVATE ZHMModSDK implot winhttp bcrypt shell32 version)
 set_target_properties(NoPenalty PROPERTIES PREFIX "")
 target_compile_definitions(NoPenalty PRIVATE NP_VERSION="${PROJECT_VERSION}")
 # /W4 /WX apply to our sources only: ZHMModSDK is an imported target and the DirectX

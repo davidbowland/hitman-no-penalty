@@ -1,0 +1,70 @@
+name: Bug report
+description: Something in NoPenalty doesn't work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **The easy way to attach your log:** in the game, press `~`, open **NoPenalty** > **Advanced** > **Report a bug**, and click **Create report file**. Then drag the file into **Report file** below.
+
+        Do it before you start the game two more times. NoPenalty keeps only the last two sessions' logs.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Say what you did, what you saw, and what you expected instead. Screenshots help.
+    validations:
+      required: true
+  - type: input
+    id: when
+    attributes:
+      label: When did it happen?
+      description: Your local time, as close as you can. It helps find the moment in the log.
+      placeholder: Around 9:15 PM on December 16
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where were you?
+      description: The mission, or the safehouse. Say if it was a showdown.
+      placeholder: Mumbai, showdown
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: NoPenalty version
+      description: The first line of the log shows it, and so does the top of the NoPenalty window.
+      placeholder: 1.6.2
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: What do you play on?
+      options:
+        - Windows
+        - Steam Deck
+        - Linux
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Report file
+      description: |
+        In the game, open **NoPenalty** > **Advanced** > **Report a bug** > **Create report file**, then drag the file here. It's in the game's `Retail/mods` folder and its name starts with `NoPenalty-bug-`.
+
+        Can't make one? Drag both logs here from the game's `Retail/mods` folder instead: `NoPenalty.log` and `NoPenalty.prev.log`. If there is only one, attach that.
+
+        Issues are public. The report file leaves out your user name and account IDs, but check it before you upload it. The two log files keep everything, including file paths that can show your user name.
+    validations:
+      required: true
+  - type: textarea
+    id: other-mods
+    attributes:
+      label: Other mods
+      description: List any other mods you had on.
+    validations:
+      required: false

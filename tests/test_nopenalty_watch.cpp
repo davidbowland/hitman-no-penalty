@@ -330,6 +330,40 @@ TEST_CASE("log: SplitChunks cuts text into chunks of at most the given size") {
     CHECK(chunks[0] + chunks[1] + chunks[2] == text);
 }
 
+TEST_CASE("log: SplitChunks cuts JSON between members, never inside one") {
+    using Chunks = std::vector<std::string>;
+    const auto joined = [](const Chunks& p_Chunks) {
+        std::string s_Joined;
+
+        for (const std::string& s_Chunk : p_Chunks)
+            s_Joined += s_Chunk;
+
+        return s_Joined;
+    };
+
+    // A cut at 32 characters would land inside the ProfileId's value.
+    const std::string json = R"({"Name":"abc","ProfileId":"p-1234","Done":true})";
+    const auto chunks = np::SplitChunks(json, 32);
+    CHECK(chunks == Chunks {R"({"Name":"abc",)", R"("ProfileId":"p-1234",)", R"("Done":true})"});
+    CHECK(joined(chunks) == json);
+
+    for (const std::string& chunk : chunks)
+        CHECK(chunk.size() <= 32);
+
+    // A ',' or '}' inside a string, after an escaped quote, is not a member's end.
+    const std::string quoted = R"({"ProfileId":"p-1","A":"x,\"}y"})";
+    CHECK(np::SplitChunks(quoted, 30) == Chunks {R"({"ProfileId":"p-1",)", R"("A":"x,\"}y"})"});
+
+    // A string longer than a chunk is cut at the size.
+    const std::string longString = "{\"A\":\"" + std::string(30, 'x') + "\"}";
+    const auto longChunks = np::SplitChunks(longString, 16);
+    REQUIRE(longChunks.size() == 4);
+    CHECK(longChunks[0] == "{");
+    CHECK(longChunks[1].size() == 16);
+    CHECK(longChunks[2].size() == 16);
+    CHECK(joined(longChunks) == longString);
+}
+
 TEST_CASE("debounce: one activation per window") {
     np::Debounce debounce(0.25);
 

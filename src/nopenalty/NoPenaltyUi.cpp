@@ -4,6 +4,7 @@
 #include "NoPenaltyInternal.h"
 #include "ModLog.h"
 #include "NpLogTopics.h"
+#include "OverlayCallout.h"
 #include "WrappedText.h"
 
 #include <IconsMaterialDesign.h>
@@ -22,6 +23,10 @@
 using np::Log;
 using np::LogError;
 using namespace npglue;
+using np::Callout;
+using np::CalloutHeading;
+using np::kAmberColor;
+using np::kGreenColor;
 
 namespace {
 
@@ -41,12 +46,6 @@ constexpr float kCardTop = 0.31f;
 constexpr const char* kShowdownTitle = "Showdown";
 constexpr const char* kShowdownBody =
     "Dying or exiting early results in a campaign loss. Restart from the pause menu still works.";
-
-// The settings window's boxes (Callout): a colored bar on the left and a faint tint of the same color.
-constexpr float kCalloutBar = 3.0f;
-constexpr float kCalloutTint = 0.07f;
-constexpr ImVec4 kAmberColor(1.00f, 0.75f, 0.20f, 1.00f);
-constexpr ImVec4 kGreenColor(0.36f, 0.84f, 0.48f, 1.00f);
 
 constexpr const char* kSdkReleases = "https://github.com/OrfeasZ/ZHMModSDK/releases";
 
@@ -104,46 +103,6 @@ void DrawNoticeCard(ImU32 p_Tone, const char* p_Icon, std::string_view p_Title, 
                      s_TitleLines);
     np::AddTextLines(s_DrawList, s_Font, s_BodySize, ImVec2(s_TextX, s_TitleY + s_TitleHeight + s_Between), kCardText,
                      s_BodyLines);
-}
-
-// A box with a p_Color bar down its left edge and a faint tint of it, around what p_Draw draws. p_Draw gets the
-// width its text wraps to.
-template <class F>
-void Callout(const ImVec4& p_Color, F&& p_Draw) {
-    const ImGuiStyle& s_Style = ImGui::GetStyle();
-    ImDrawList* s_DrawList = ImGui::GetWindowDrawList();
-    const ImVec2 s_Start = ImGui::GetCursorScreenPos();
-    const float s_Width = ImGui::GetContentRegionAvail().x;
-    const float s_PadX = s_Style.FramePadding.x + kCalloutBar;
-    const float s_PadY = s_Style.FramePadding.y;
-
-    // The content first (channel 1), then the box behind it (channel 0) once its height is known.
-    s_DrawList->ChannelsSplit(2);
-    s_DrawList->ChannelsSetCurrent(1);
-    ImGui::Dummy(ImVec2(0.0f, s_PadY));
-    ImGui::Indent(s_PadX);
-    ImGui::BeginGroup();
-    p_Draw(std::max(s_Width - 2.0f * s_PadX, 1.0f));
-    ImGui::EndGroup();
-    ImGui::Unindent(s_PadX);
-    const float s_Bottom = ImGui::GetItemRectMax().y + s_PadY;
-    ImGui::Dummy(ImVec2(0.0f, s_PadY));
-
-    s_DrawList->ChannelsSetCurrent(0);
-    const ImVec2 s_End(s_Start.x + s_Width, s_Bottom);
-    ImVec4 s_Tint = p_Color;
-    s_Tint.w = kCalloutTint;
-    s_DrawList->AddRectFilled(s_Start, s_End, ImGui::GetColorU32(s_Tint));
-    s_DrawList->AddRectFilled(s_Start, ImVec2(s_Start.x + kCalloutBar, s_End.y), ImGui::GetColorU32(p_Color));
-    s_DrawList->ChannelsMerge();
-}
-
-// An icon and a heading in p_Color, wrapped to p_Width.
-void CalloutHeading(const ImVec4& p_Color, const char* p_Icon, std::string_view p_Text, float p_Width) {
-    ImGui::TextColored(p_Color, "%s", p_Icon);
-    const float s_Used = ImGui::GetItemRectSize().x + ImGui::GetStyle().ItemSpacing.x;
-    ImGui::SameLine();
-    np::WrappedText(p_Text, std::max(p_Width - s_Used, 1.0f), &p_Color);
 }
 
 std::string Megabytes(uint64_t p_Bytes) {
@@ -311,7 +270,8 @@ void NoPenalty::OnDrawUI(bool p_HasFocus) {
         DrawSettingsSection();
         // A heading like Settings, over the folds most players never open.
         ImGui::SeparatorText("Advanced");
-        np::WrappedTextAvail("For troubleshooting and testing: most players never need these.");
+        np::WrappedTextAvail("Troubleshooting, bug reports and testing tools.");
+        DrawReportSection();
         DrawLogsSection();
         DrawTestingSection();
         DrawDetailsSection(s_Snapshot);
@@ -433,7 +393,7 @@ void NoPenalty::DrawUpdateSection() {
                 ImGui::AlignTextToFramePadding();
 
                 if (ImGui::TextLink("What's new"))
-                    OpenUrl(ReleaseUrl(s_Update.release->version));
+                    OpenUrl("updates", "the release notes", ReleaseUrl(s_Update.release->version));
 
                 np::WrappedText("The game keeps running. The new version starts the next time you open the game.",
                                 p_Width, &s_Disabled);
@@ -466,7 +426,7 @@ void NoPenalty::DrawUpdateSection() {
 
                 if (ImGui::Button(ICON_MD_OPEN_IN_NEW " ZHMModSDK releases") &&
                     m_SettingsDebounce.Accept(ImGui::GetTime()))
-                    OpenUrl(kSdkReleases);
+                    OpenUrl("updates", "the ZHMModSDK releases", kSdkReleases);
 
                 np::WrappedText("github.com/OrfeasZ/ZHMModSDK/releases. After updating ZHMModSDK, restart the game and "
                                 "come back here.",
@@ -490,7 +450,7 @@ void NoPenalty::DrawUpdateSection() {
                 CalloutHeading(s_Color, ICON_MD_CHECK_CIRCLE, fmt::format("Updated to {}", s_Current), p_Width);
 
                 if (ImGui::TextLink(fmt::format("What's new in {}", s_Current).c_str()))
-                    OpenUrl(ReleaseUrl(m_Version));
+                    OpenUrl("updates", "the release notes", ReleaseUrl(m_Version));
 
                 break;
 

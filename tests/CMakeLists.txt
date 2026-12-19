@@ -24,6 +24,7 @@ set(SOURCES
     "${REPO_ROOT}/src/nopenalty/PrestigeRestart.cpp"
     "${REPO_ROOT}/src/nopenalty/DeathRestart.cpp"
     "${REPO_ROOT}/src/nopenalty/Update.cpp"
+    "${REPO_ROOT}/src/nopenalty/BugReport.cpp"
     "${REPO_ROOT}/src/common/Guid.cpp"
     "${REPO_ROOT}/src/common/PatchPackage.cpp"
     "${REPO_ROOT}/src/common/Scene.cpp"

@@ -100,6 +100,7 @@ std::string EnumLabel(const char* p_Name, E p_Value) {
 } // namespace
 
 NoPenalty::~NoPenalty() {
+    StopReport();
     StopUpdates();
 
     if (m_FrameUpdateRegistered) {
@@ -139,6 +140,16 @@ void NoPenalty::Init() {
 
     GuardedHook("Init", [&] {
         Log("NoPenalty {} loaded (SDK {})", kVersion, ZHMMODSDK_VER); // always: startup
+        // In every log, so a bug report made in a later launch still says which game build and platform it was.
+        // A throw keeps "unknown" rather than skipping the rest of Init.
+        try {
+            m_GameVersion = GameVersionText();
+            m_Platform = PlatformText();
+        }
+        catch (...) {
+        }
+
+        Log("game {} on {}", m_GameVersion, m_Platform); // always: startup
         // Before the settings are read (reading writes absent keys): whether the ini is from an earlier install.
         const bool s_ExistingInstall = HasSetting(kSettings, "auto_arm_exit");
 
@@ -202,6 +213,7 @@ void NoPenalty::Init() {
 
         // Before the detours, so a session where they fail can still fetch a fix.
         InitUpdates(s_ExistingInstall);
+        RemoveReportTempFiles();
 
         // Each detour in its own guard, so a throw in one does not skip the
         // ones after it; one line lists what was installed and what failed.
@@ -328,6 +340,7 @@ void NoPenalty::OnEngineInitialized() {
 DEFINE_PLUGIN_DETOUR(NoPenalty, bool, ZEntitySceneContext_LoadScene, ZEntitySceneContext* /*th*/,
                      SSceneInitParameters& parameters) {
     (void)p_Hook; // declared by DEFINE_PLUGIN_DETOUR
+    m_SceneLoads.fetch_add(1);
     GuardedHook("LoadScene hook", [&] {
         const std::string_view s_SceneView = parameters.m_SceneResource.ToStringView();
         const std::string_view s_Type = parameters.m_Type.ToStringView();
@@ -560,6 +573,14 @@ DEFINE_PLUGIN_DETOUR(NoPenalty, void, ZEntitySceneContext_ClearScene, ZEntitySce
             th ? th->m_SceneInitParameters.m_SceneResource.ToStringView() : std::string_view("<no scene context>");
         Log("clear scene {} (fully unload: {})", s_Scene, bFullyUnloadScene); // always: scenes
         LogDisarm(s_Disarm);
+
+        // After LogDisarm, so this clear's disarm is in it. Written only when something happened this launch and
+        // it changed since the last one, so a later launch's bug report still has this launch's outcomes.
+        if (const np::OutcomeSummary s_Outcomes = Outcomes(); np::ShouldLogOutcomes(s_Outcomes, m_LastOutcomeLine)) {
+            m_LastOutcomeLine = np::OutcomeLine(s_Outcomes);
+            Log("{}", m_LastOutcomeLine); // always: outcomes
+        }
+
         ResetToggleGuard("the scene was cleared");
 
         if (m_ExitGuard.GetStatus().state == np::ExitState::Blocking)

@@ -381,10 +381,39 @@ std::vector<JsonKeyValue> ScalarKeysWithSuffix(std::string_view p_Json, std::str
 std::vector<std::string> SplitChunks(std::string_view p_Text, size_t p_MaxChars) {
     const size_t s_Size = std::max<size_t>(p_MaxChars, 1);
     std::vector<std::string> s_Chunks;
-    s_Chunks.reserve((p_Text.size() + s_Size - 1) / s_Size);
+    size_t s_Start = 0;
+    // Just after the last ',', '{', '[', '}' or ']' outside a JSON string; a cut there keeps every member whole.
+    size_t s_SafeCut = 0;
+    bool s_InString = false;
+    bool s_Escaped = false;
 
-    for (size_t s_At = 0; s_At < p_Text.size(); s_At += s_Size)
-        s_Chunks.emplace_back(p_Text.substr(s_At, s_Size));
+    for (size_t s_At = 0; s_At < p_Text.size(); ++s_At) {
+        if (s_At - s_Start == s_Size) {
+            const size_t s_Cut = s_SafeCut > s_Start ? s_SafeCut : s_At;
+            s_Chunks.emplace_back(p_Text.substr(s_Start, s_Cut - s_Start));
+            s_Start = s_Cut;
+        }
+
+        const char s_Char = p_Text[s_At];
+
+        if (s_InString) {
+            if (s_Escaped)
+                s_Escaped = false;
+            else if (s_Char == '\\')
+                s_Escaped = true;
+            else if (s_Char == '"')
+                s_InString = false;
+        }
+        else if (s_Char == '"') {
+            s_InString = true;
+        }
+        else if (s_Char == ',' || s_Char == '{' || s_Char == '[' || s_Char == '}' || s_Char == ']') {
+            s_SafeCut = s_At + 1;
+        }
+    }
+
+    if (s_Start < p_Text.size())
+        s_Chunks.emplace_back(p_Text.substr(s_Start));
 
     return s_Chunks;
 }

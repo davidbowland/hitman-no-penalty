@@ -8,7 +8,9 @@
 
 #include <array>
 #include <optional>
+#include <string>
 #include <string_view>
+#include <utility>
 
 using namespace npglue;
 
@@ -141,8 +143,10 @@ void NoPenalty::OnDeathEvent(uint32_t p_EventIndex, std::string_view p_Name) {
                     s_Loaded.scene.empty() ? "<no scene>" : s_Loaded.scene, np::HardcoreText(m_Hardcore.load()));
 
     if (s_Decision != np::DeathRestartDecision::Restart) {
-        LogTo(np::LogTopic::Restart, "death restart: 47 died ({}); not restarted: {}", s_Where,
-              np::DeathRestartWhyNot(s_Decision));
+        std::string s_Line =
+            fmt::format("death restart: 47 died ({}); not restarted: {}", s_Where, np::DeathRestartWhyNot(s_Decision));
+        LogTo(np::LogTopic::Restart, "{}", s_Line);
+        NoteRestart(std::move(s_Line));
         return;
     }
 
@@ -152,13 +156,17 @@ void NoPenalty::OnDeathEvent(uint32_t p_EventIndex, std::string_view p_Name) {
 
     // The prestige restart's pending restart (or one already sent) covers it.
     if (m_RestartPending.exchange(true)) {
-        LogTo(np::LogTopic::Restart, "death restart: 47 died ({}); a restart is already under way, so no second one",
-              s_Where);
+        std::string s_Line =
+            fmt::format("death restart: 47 died ({}); a restart is already under way, so no second one", s_Where);
+        LogTo(np::LogTopic::Restart, "{}", s_Line);
+        NoteRestart(std::move(s_Line));
         return;
     }
 
     m_RestartRequested.store(true);
-    LogTo(np::LogTopic::Restart, "death restart: 47 died ({}); restarting at the next frame update", s_Where);
+    std::string s_Line = fmt::format("death restart: 47 died ({}); restarting at the next frame update", s_Where);
+    LogTo(np::LogTopic::Restart, "{}", s_Line);
+    NoteRestart(std::move(s_Line));
 }
 
 // Logs a CpdSet's death, merces, gear and campaign keys while a death restart
