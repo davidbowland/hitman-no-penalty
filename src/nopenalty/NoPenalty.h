@@ -1,5 +1,6 @@
 #pragma once
 
+#include "BugReport.h"
 #include "DeathRestart.h"
 #include "ExitGuard.h"
 #include "PendingExit.h"
@@ -251,11 +252,60 @@ private:
     void SetUpdateStatus(np::UpdateStatus p_Status, std::string p_Error = {}, bool p_DllMissing = false);
     UpdateShared UpdateSnapshot();
     static std::string ReleaseUrl(const np::Version& p_Version);
-    static void OpenUrl(const std::string& p_Url);
+    // Opens p_Url (ASCII) in the browser; false when it can't. A failure is logged as "<p_Tag>: couldn't open
+    // <p_What> (error N)", never with p_Url itself: the bug form's link carries the player's description.
+    static bool OpenUrl(std::string_view p_Tag, std::string_view p_What, const std::string& p_Url);
     // Render thread: picks the first safehouse visit's notice, draws it, and draws the window's update section.
     void CheckUpdateNotice();
     void DrawUpdateNotice();
     void DrawUpdateSection();
+
+    // The bug report (BugReportGlue.cpp does the work, BugReportUi.cpp draws the Report a bug fold; BugReport.h has
+    // the rest).
+    // The process's executable's FileVersion ("a.b.c.d"), or "unknown" (Init).
+    static std::string GameVersionText();
+    // "Windows", "Linux (Proton, Wine 9.0)" or "Steam Deck (Proton, Wine 9.0)" (Init).
+    static std::string PlatformText();
+    // Deletes the report temp files (np::IsReportTempFileName) a game closed mid-write left in the mod folder (Init).
+    static void RemoveReportTempFiles();
+    // The latest exit guard disarm, restart decision and kept-items decision, recorded whether or not their log
+    // topic is on (any thread). None is ignored. Never throw: the decision around the call stands either way.
+    void NoteDisarm(np::DisarmReason p_Reason) noexcept;
+    void NoteRestart(std::string p_Text) noexcept;
+    void NoteKeptItems(std::string p_Text) noexcept;
+    // What became of this launch's latest exit, restart and kept-items decision (any thread).
+    np::OutcomeSummary Outcomes();
+    // The local time, and local time minus UTC in minutes.
+    struct ReportClock {
+        np::LocalTime time {};
+        int utcOffsetMinutes = 0;
+    };
+    // What Create takes from the fold and the game, copied on the render thread at the tap: the worker reads
+    // nothing live but the files.
+    struct ReportInputs {
+        np::ReportContext context; // all but otherMods, which the worker reads from mods.ini
+        std::string description;
+        np::ReportRange range = np::ReportRange::ThisLaunch;
+        std::string usernameLeaf; // %USERNAME%
+    };
+    static ReportClock ReportNow();
+    // Render thread: the inputs as they are now.
+    ReportInputs SnapshotReportInputs();
+    // Render thread: reads both logs on m_ReportScanThread and keeps their summary in m_ReportSummary for the fold's
+    // choices, unless a read is under way.
+    void StartReportScan();
+    // Render thread: makes the report file on m_ReportThread from what the fold shows now. Does nothing while one is
+    // being made; the state is Failed when the thread can't start.
+    void StartReport();
+    void RunReport(const ReportInputs& p_Inputs, const std::stop_token& p_Stop);
+    // The destructor, first: stops the report and the read and waits for them.
+    void StopReport();
+    // Explorer with the file selected (p_Path: UTF-8); false, logged, when it can't be opened.
+    static bool OpenReportFolder(const std::string& p_Path);
+    // Render thread: the Report a bug fold.
+    void DrawReportSection();
+    void DrawReportRanges(const std::optional<np::ReportLogSummary>& p_Summary, bool p_ScanFailed, bool p_Busy);
+    void DrawReportResult(const np::ReportState& p_State);
 
     void OnFrameUpdate(const SGameUpdateEvent& p_UpdateEvent);
     void SendRestartLevel();
@@ -425,7 +475,44 @@ private:
     bool m_TestingOpen = false;
     bool m_DetailsOpen = false;
 
-    // Last, so it is joined (~NoPenalty stops it first) before the members it uses are destroyed.
+    // The bug report. Set in Init: the game's version and the platform, for the log's startup lines and the report.
+    std::string m_GameVersion = "unknown";
+    std::string m_Platform = "unknown";
+    // The latest outcomes (NoteDisarm, NoteRestart, NoteKeptItems; any thread), and the outcomes line the last
+    // scene clear wrote (game thread).
+    std::atomic<np::DisarmReason> m_LastDisarm = np::DisarmReason::None;
+    std::mutex m_OutcomeMutex;
+    np::OutcomeEvent m_LastRestart;
+    np::OutcomeEvent m_LastKeptItems;
+    std::string m_LastOutcomeLine;
+    // Scene loads this session (the LoadScene detour), so the open fold reads the logs again after one.
+    std::atomic<uint32_t> m_SceneLoads = 0;
+    // Written by the report threads, read by the fold. The scan's result is m_ReportSummary, or m_ReportScanFailed
+    // when a log couldn't be read; neither while the first read runs.
+    std::mutex m_ReportMutex;
+    np::ReportState m_ReportState; // the Create button's state; the result stays until the next Create
+    std::optional<np::ReportLogSummary> m_ReportSummary;
+    bool m_ReportScanFailed = false;
+    std::atomic<bool> m_ReportBusy = false;     // m_ReportThread is making a report
+    std::atomic<bool> m_ReportScanBusy = false; // m_ReportScanThread is reading the logs
+    // Render thread only: the fold, its fields and its buttons.
+    bool m_ReportOpen = false;
+    bool m_ReportWasOpen = false; // the fold was open in the last frame drawn, so opening it reads the logs
+    std::array<char, 4096> m_ReportDescription {};
+    np::ReportRange m_ReportRange = np::ReportRange::ThisLaunch;
+    bool m_ReportRangePicked = false;  // the player picked a range (until then it follows np::DefaultRange)
+    uint32_t m_ReportScannedLoads = 0; // m_SceneLoads when the fold last started a read of the logs
+    np::Debounce m_ReportCreateDebounce {np::kTapDebounceSeconds};
+    np::Debounce m_ReportFolderDebounce {np::kTapDebounceSeconds};
+    np::Debounce m_ReportFormDebounce {np::kTapDebounceSeconds};
+    bool m_ReportOpenFailed = false; // the Created box's last Open folder or Open bug form failed (a Create clears it)
+    np::Debounce m_ReportRetryDebounce {np::kTapDebounceSeconds};     // the failed box's Try again
+    np::Debounce m_ReportScanRetryDebounce {np::kTapDebounceSeconds}; // the failed read's Try again
+    np::Debounce m_ReportScanFormDebounce {np::kTapDebounceSeconds};  // the failed read's Open bug form
+
+    // Last, so they are joined (~NoPenalty stops them first) before the members they use are destroyed.
+    std::jthread m_ReportThread;
+    std::jthread m_ReportScanThread;
     std::jthread m_UpdateThread;
 };
 

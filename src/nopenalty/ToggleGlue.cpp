@@ -5,7 +5,9 @@
 #include "ModLog.h"
 #include "NpLogTopics.h"
 
+#include <string>
 #include <string_view>
+#include <utility>
 
 using namespace npglue;
 
@@ -34,6 +36,12 @@ bool NoPenalty::OnToggleSignal(np::ToggleSignal p_Signal, uint32_t p_PinId) {
         s_Decision = m_ToggleGuard.OnTimerOut(s_Now);
 
     GuardedHook("hardcore toggle: logging", [&] {
+        // A block or a pass-through: its line, also kept for the bug report whether or not the topic is on.
+        const auto s_Kept = [this](std::string p_Line) {
+            LogTo(np::LogTopic::KeptItems, "{}", p_Line);
+            NoteKeptItems(std::move(p_Line));
+        };
+
         if (p_Signal == np::ToggleSignal::Abort && (s_Abort.tools || s_Abort.merces)) {
             LogTo(np::LogTopic::KeptItems,
                   "abort campaign: {:016x} AbortCampaign seen{}; blocking {:016x} Out (items) and "
@@ -57,25 +65,25 @@ bool NoPenalty::OnToggleSignal(np::ToggleSignal p_Signal, uint32_t p_PinId) {
                                        : std::string("no toggle block pending"));
         }
         else if (s_Decision.block && s_Decision.abort) {
-            LogTo(np::LogTopic::KeptItems,
-                  "abort campaign: blocked {:016x} Out (item removal) {} ms after AbortCampaign: "
-                  "tools kept",
-                  np::kAbortItemsTimer, s_Decision.sinceToggleMs);
+            s_Kept(fmt::format("abort campaign: blocked {:016x} Out (item removal) {} ms after "
+                               "AbortCampaign: tools kept",
+                               np::kAbortItemsTimer, s_Decision.sinceToggleMs));
         }
         else if (s_Decision.block) {
             // Only the item reset ("Reset items lost on wounded after one
             // frame") is blocked; the toggle's HardcoreEnabled, seed save and
             // "Campaign selected" SetFalse run as usual.
-            LogTo(np::LogTopic::KeptItems,
-                  "hardcore toggle: blocked {:016x} Out (item reset) {} ms after {}: tools kept", np::kAbortItemsTimer,
-                  s_Decision.sinceToggleMs, np::TogglePinName(s_Decision.togglePin));
+            s_Kept(fmt::format("hardcore toggle: blocked {:016x} Out (item reset) {} ms after {}: tools kept",
+                               np::kAbortItemsTimer, s_Decision.sinceToggleMs,
+                               np::TogglePinName(s_Decision.togglePin)));
         }
         else if (s_Decision.expired > 0) {
-            LogTo(np::LogTopic::KeptItems,
-                  "hardcore toggle: {:016x} Out not blocked: {} pending block(s) were past the {} s window",
-                  np::kAbortItemsTimer, s_Decision.expired, np::kToggleWindowMs / 1000);
+            s_Kept(fmt::format("hardcore toggle: {:016x} Out not blocked: {} pending block(s) were past the {} s "
+                               "window",
+                               np::kAbortItemsTimer, s_Decision.expired, np::kToggleWindowMs / 1000));
         }
         else {
+            // Not kept for the report: a routine safehouse timer fires this, and would replace the decision before it.
             LogTo(np::LogTopic::KeptItems, "hardcore toggle: {:016x} Out not blocked: no toggle pending",
                   np::kAbortItemsTimer);
         }
@@ -91,16 +99,20 @@ bool NoPenalty::OnAbortSignal(np::ToggleSignal p_Signal) {
     const np::HardcoreToggleGuard::AbortDecision s_Decision = m_ToggleGuard.OnAbortSignal(p_Signal, SteadyNowMs());
 
     GuardedHook("abort campaign: logging", [&] {
+        // A block or a pass-through: its line, also kept for the bug report whether or not the topic is on.
+        const auto s_Kept = [this](std::string p_Line) {
+            LogTo(np::LogTopic::KeptItems, "{}", p_Line);
+            NoteKeptItems(std::move(p_Line));
+        };
+
         if (s_Decision.block) {
-            LogTo(np::LogTopic::KeptItems,
-                  "abort campaign: blocked {:016x} Out (merces penalty) {} ms after AbortCampaign: "
-                  "merces kept",
-                  np::kAbortMoneyPipe, s_Decision.sinceAbortMs);
+            s_Kept(fmt::format("abort campaign: blocked {:016x} Out (merces penalty) {} ms after "
+                               "AbortCampaign: merces kept",
+                               np::kAbortMoneyPipe, s_Decision.sinceAbortMs));
         }
         else if (s_Decision.expired) {
-            LogTo(np::LogTopic::KeptItems,
-                  "abort campaign: {:016x} Out not blocked: more than {} s after AbortCampaign", np::kAbortMoneyPipe,
-                  np::kToggleWindowMs / 1000);
+            s_Kept(fmt::format("abort campaign: {:016x} Out not blocked: more than {} s after AbortCampaign",
+                               np::kAbortMoneyPipe, np::kToggleWindowMs / 1000));
         }
     });
 

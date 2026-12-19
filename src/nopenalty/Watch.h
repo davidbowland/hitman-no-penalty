@@ -114,8 +114,11 @@ std::vector<JsonKeyValue> ScalarKeysContaining(std::string_view p_Json, std::str
 // "MildSicbo_Alerted":false for "_Alerted").
 std::vector<JsonKeyValue> ScalarKeysWithSuffix(std::string_view p_Json, std::string_view p_Suffix);
 
-// The text cut into consecutive chunks of p_MaxChars characters (the last one
-// shorter); none for empty text. A p_MaxChars of 0 is treated as 1.
+// The text cut into consecutive chunks of at most p_MaxChars characters that
+// join back to it; none for empty text. A p_MaxChars of 0 is treated as 1.
+// Each cut is just after the last ',', '{', '[', '}' or ']' that fits and is
+// outside a JSON string, so a member ("UserId":"...") stays on one log line
+// and Redact still finds it; a chunk with none is cut at p_MaxChars.
 std::vector<std::string> SplitChunks(std::string_view p_Text, size_t p_MaxChars);
 
 } // namespace np

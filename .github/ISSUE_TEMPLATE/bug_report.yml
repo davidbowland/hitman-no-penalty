@@ -5,7 +5,9 @@ body:
   - type: markdown
     attributes:
       value: |
-        **Copy your logs before you start the game again.** The mod keeps only the last two sessions, so the one with the bug is gone after two more launches.
+        **The easy way to attach your log:** in the game, press `~`, open **NoPenalty** > **Advanced** > **Report a bug**, and click **Create report file**. Then drag the file into **Report file** below.
+
+        Do it before you start the game two more times. NoPenalty keeps only the last two sessions' logs.
   - type: textarea
     id: what-happened
     attributes:
@@ -41,9 +43,9 @@ body:
   - type: input
     id: version
     attributes:
-      label: Mod version
-      description: The first line of the log shows it.
-      placeholder: 1.6.0
+      label: NoPenalty version
+      description: The first line of the log shows it, and so does the top of the NoPenalty window.
+      placeholder: 1.6.2
     validations:
       required: true
   - type: dropdown
@@ -57,13 +59,15 @@ body:
     validations:
       required: true
   - type: textarea
-    id: logs
+    id: report
     attributes:
-      label: Logs
+      label: Report file
       description: |
-        Drag both files here from the game's `Retail/mods` folder: `NoPenalty.log` and `NoPenalty.prev.log`. If there is only one, attach that.
+        In the game, open **NoPenalty** > **Advanced** > **Report a bug** > **Create report file**, then drag the file here. It's in the game's `Retail/mods` folder and its name starts with `NoPenalty-bug-`.
 
-        Issues are public. Logs can hold your profile data, so check them first.
+        Can't make one? Drag both logs here from the game's `Retail/mods` folder instead: `NoPenalty.log` and `NoPenalty.prev.log`. If there is only one, attach that.
+
+        Issues are public. The report file leaves out your user name and account IDs, but check it before you upload it. The two log files keep everything, including file paths that can show your user name.
     validations:
       required: true
   - type: textarea

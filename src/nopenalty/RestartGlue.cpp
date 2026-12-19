@@ -23,6 +23,7 @@
 #include <algorithm>
 #include <array>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -83,10 +84,13 @@ void NoPenalty::OnPrestigeSignal(bool p_Output, uint64_t p_EntityId, uint32_t p_
 
     if (s_Decision != np::PrestigeRestartDecision::Restart) {
         // The second signal of the same failure (EventReceived, then OnTrue) is expected: not logged.
-        if (s_Decision != np::PrestigeRestartDecision::AlreadyDone)
-            LogTo(np::LogTopic::Restart,
-                  "prestige restart: the prestige objective failed ({:016x} {}) in {}, not restarted: {}", p_EntityId,
-                  PinLabel(p_PinId), s_Scene, np::PrestigeRestartWhyNot(s_Decision));
+        if (s_Decision != np::PrestigeRestartDecision::AlreadyDone) {
+            std::string s_Line =
+                fmt::format("prestige restart: the prestige objective failed ({:016x} {}) in {}, not restarted: {}",
+                            p_EntityId, PinLabel(p_PinId), s_Scene, np::PrestigeRestartWhyNot(s_Decision));
+            LogTo(np::LogTopic::Restart, "{}", s_Line);
+            NoteRestart(std::move(s_Line));
+        }
 
         return;
     }
@@ -95,18 +99,20 @@ void NoPenalty::OnPrestigeSignal(bool p_Output, uint64_t p_EntityId, uint32_t p_
 
     // A death restart's pending restart (or one already sent) covers it.
     if (m_RestartPending.exchange(true)) {
-        LogTo(np::LogTopic::Restart,
-              "prestige restart: the prestige objective failed on hardcore ({:016x} {}) in {}; a restart is already "
-              "under way",
-              p_EntityId, PinLabel(p_PinId), s_Scene);
+        std::string s_Line = fmt::format("prestige restart: the prestige objective failed on hardcore ({:016x} {}) in "
+                                         "{}; a restart is already under way",
+                                         p_EntityId, PinLabel(p_PinId), s_Scene);
+        LogTo(np::LogTopic::Restart, "{}", s_Line);
+        NoteRestart(std::move(s_Line));
         return;
     }
 
     m_RestartRequested.store(true);
-    LogTo(np::LogTopic::Restart,
-          "prestige restart: the prestige objective failed on hardcore ({:016x} {}) in {}; restarting at "
-          "the next frame update",
-          p_EntityId, PinLabel(p_PinId), s_Scene);
+    std::string s_Line = fmt::format("prestige restart: the prestige objective failed on hardcore ({:016x} {}) in {}; "
+                                     "restarting at the next frame update",
+                                     p_EntityId, PinLabel(p_PinId), s_Scene);
+    LogTo(np::LogTopic::Restart, "{}", s_Line);
+    NoteRestart(std::move(s_Line));
 }
 
 // Game thread, at a Freelancer mission's eLoading_ScenePlaying: the mission
@@ -183,19 +189,24 @@ void NoPenalty::SendRestartLevel() {
         s_Fault = SafeSignalInputPin(&s_Signal);
     }
 
+    // Armed before the lines below, so a throw while writing them can't leave
+    // the restart pending with no watchdog to clear it.
+    m_RestartSentAtMs.store(std::max<int64_t>(SteadyNowMs(), 1));
+
     // A fault is inside the game's handlers, after the signal went out: the
     // restart may have half-started, so the watchdog covers it as a sent one.
     if (s_Fault) {
-        LogFaultLineOnce(m_LoggedRestartSignalFault, np::LogTopic::Restart,
-                         "restart: sent, but RestartLevel faulted in the game's handlers (exception 0x{:08X}); "
-                         "waiting for a reload as after any restart",
-                         static_cast<uint32_t>(s_Fault));
+        std::string s_Line = fmt::format("restart: sent, but RestartLevel faulted in the game's handlers (exception "
+                                         "0x{:08X}); waiting for a reload as after any restart",
+                                         static_cast<uint32_t>(s_Fault));
+        // Here, not through LogFaultLineOnce, which writes its error line only once a session.
+        NoteRestart(s_Line);
+        LogFaultLineOnce(m_LoggedRestartSignalFault, np::LogTopic::Restart, "{}", s_Line);
     }
     else {
         LogTo(np::LogTopic::Restart, "restart: sent");
+        NoteRestart("restart: sent");
     }
-
-    m_RestartSentAtMs.store(std::max<int64_t>(SteadyNowMs(), 1));
 }
 
 // Frame update and overlay draw (the frame update does not run while paused).
@@ -210,9 +221,12 @@ void NoPenalty::CheckRestartWatchdog() {
     if (!m_RestartSentAtMs.compare_exchange_strong(s_SentAt, 0))
         return;
 
-    LogTo(np::LogTopic::Restart, "restart: sent but no reload seen within {} s; a new restart can be requested",
-          kRestartWatchdogMs / 1000);
+    // Cleared first, so a throw while writing the line can't leave restarts blocked.
     m_RestartPending.store(false);
+    std::string s_Line = fmt::format("restart: sent but no reload seen within {} s; a new restart can be requested",
+                                     kRestartWatchdogMs / 1000);
+    LogTo(np::LogTopic::Restart, "{}", s_Line);
+    NoteRestart(std::move(s_Line));
 }
 
 // The level-control entity, created under the scene on first use after a
@@ -257,6 +271,9 @@ ZEntityRef NoPenalty::GetLevelControlEntity(std::string* p_Reason) {
 
 // Nothing was sent: logs why, and allows a new restart request.
 void NoPenalty::FailRestart(const std::string& p_Reason) {
-    LogTo(np::LogTopic::Restart, "restart: could not restart: {}; nothing sent", p_Reason);
+    // Cleared first, so a throw while writing the line can't leave restarts blocked.
     m_RestartPending.store(false);
+    std::string s_Line = fmt::format("restart: could not restart: {}; nothing sent", p_Reason);
+    LogTo(np::LogTopic::Restart, "{}", s_Line);
+    NoteRestart(std::move(s_Line));
 }

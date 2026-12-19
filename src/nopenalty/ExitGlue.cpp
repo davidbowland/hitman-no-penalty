@@ -88,6 +88,8 @@ void NoPenalty::LogBlock(uint64_t p_EntityId, size_t p_Watched, uint32_t p_PinId
 }
 
 void NoPenalty::LogDisarm(np::DisarmReason p_Reason) {
+    NoteDisarm(p_Reason);
+
     if (p_Reason == np::DisarmReason::MissionLeft)
         LogTo(np::LogTopic::Exit, "exit guard: disarmed ({}; {} penalty signals blocked)",
               np::DisarmReasonText(p_Reason), m_ExitGuard.BlockCount());
@@ -103,10 +105,12 @@ void NoPenalty::OnScenePlaying() {
     const int s_PendingUnalert = m_ExitGuard.PendingUnalert();
 
     if (!m_IsSafehouse.load() && !m_IsFrontend.load()) {
-        if (const np::DisarmReason s_Disarm = m_ExitGuard.OnMissionPlaying(); s_Disarm != np::DisarmReason::None)
+        if (const np::DisarmReason s_Disarm = m_ExitGuard.OnMissionPlaying(); s_Disarm != np::DisarmReason::None) {
+            NoteDisarm(s_Disarm);
             LogTo(np::LogTopic::Exit,
                   "exit guard: disarmed ({}; {} penalty signals blocked): the restarted mission plays",
                   np::DisarmReasonText(s_Disarm), m_ExitGuard.BlockCount());
+        }
     }
 
     switch (m_ExitGuard.OnScenePlaying(m_IsSafehouse.load(), m_IsFrontend.load(), SteadyNowMs())) {
@@ -234,9 +238,11 @@ void NoPenalty::LogDroppedIncrements(uint32_t p_Count, std::string_view p_Why) {
 // Expires the arm window and the toggle guard's timers. Called from the frame
 // update and the overlay draw, so it also runs while paused.
 void NoPenalty::CheckExitGuardTimers() {
-    if (m_ExitGuard.ExpireArm(SteadyNowMs()))
+    if (m_ExitGuard.ExpireArm(SteadyNowMs())) {
+        NoteDisarm(np::DisarmReason::TimedOut);
         LogTo(np::LogTopic::Exit, "exit guard: disarmed ({}): no penalty signal within {} s of arming",
               np::DisarmReasonText(np::DisarmReason::TimedOut), np::ExitGuard::kArmWindowMs / 1000);
+    }
 
     CheckToggleGuardTimers();
 }
