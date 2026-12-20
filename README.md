@@ -72,6 +72,7 @@ scripts/package.sh    # make the player zip and manifest.json in build/
 - `NP_SANITIZE=address,undefined scripts/test.sh`: run the tests under ASan and UBSan.
 - `NP_SANITIZE=thread scripts/test.sh`: run the tests under TSan.
 - `NP_DWARF=OFF scripts/build.sh`: leave out DWARF debug info. It's on by default, for GDB under Proton. Release builds leave it out.
+- `NP_IMAGE_PREBUILT=1`: skip building the `hitman-no-penalty-build` image and use the one already loaded (the scripts stop if there is none). CI sets it after building the image with Buildx.
 - `DOCKER_CPUS=<n>`: CPUs for the container. The default is two-thirds of Docker's.
 
 ### The Docker lock
@@ -107,12 +108,15 @@ The updater only offers a release newer than the build, so fake an older version
 
 ### Continuous integration
 
-GitHub Actions (`.github/workflows/pipeline.yaml`, which calls `build.yaml`) runs on every push. It:
+GitHub Actions (`.github/workflows/pipeline.yaml`, which calls `build.yaml`) runs on every push. These jobs run in parallel:
 
-1. runs the tests, plain and under the sanitizers;
-2. builds and packages the DLL;
-3. checks the formatting;
-4. uploads the DLL, PDB, zip, and `manifest.json` as build artifacts.
+- **Unit tests**, one job each for the plain run and the two sanitizer runs (address and undefined behavior; thread).
+- **Build and package**, which:
+  1. builds and packages the DLL;
+  2. checks the formatting;
+  3. uploads the DLL, PDB, zip, and `manifest.json` as build artifacts.
+
+Each job builds the Docker image with Buildx from layers kept in the GitHub Actions cache, so the Windows SDK is downloaded only when the cache is cold or `docker/` changes. Only the build job writes the cache. The jobs set `NP_IMAGE_PREBUILT=1`, so the scripts use that image instead of building their own.
 
 A newer push cancels an older run, except on `main`, where runs wait their turn.
 

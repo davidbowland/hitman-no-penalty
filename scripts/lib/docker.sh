@@ -2,7 +2,9 @@
 # Shared by build.sh, test.sh and format.sh, which source it from the repository root.
 # Takes the Docker build lock (scripts/lib/lock.sh) until the caller exits, fetches the
 # DevPkg (unless the caller set NP_SKIP_DEVPKG=1), builds the hitman-no-penalty-build image
-# if needed, and defines docker_run.
+# if needed, and defines docker_run. With NP_IMAGE_PREBUILT=1 (set by CI, which builds the
+# image with Buildx and the GitHub Actions layer cache before the scripts run), it skips the
+# build and only checks that the image exists.
 
 # shellcheck source=scripts/lib/lock.sh
 . scripts/lib/lock.sh
@@ -13,9 +15,19 @@ IMAGE="hitman-no-penalty-build"
 if [ "${NP_SKIP_DEVPKG:-}" != 1 ]; then
     scripts/fetch-devpkg.sh
 fi
-# Cached after the first run; -q keeps the layer log out of the build output.
-echo "Building build image if needed (first run downloads the Windows SDK and takes several minutes)..."
-docker build -q -t "${IMAGE}" docker >/dev/null
+if [ "${NP_IMAGE_PREBUILT:-}" = 1 ]; then
+    # The caller built the image already. A plain docker build here wouldn't reuse the Buildx
+    # layer cache, so it would rebuild the image from scratch.
+    if ! docker image inspect "${IMAGE}" >/dev/null 2>&1; then
+        echo "NP_IMAGE_PREBUILT=1, but the ${IMAGE} image doesn't exist. Build it first, or unset NP_IMAGE_PREBUILT." >&2
+        exit 1
+    fi
+    echo "Using the prebuilt ${IMAGE} image (NP_IMAGE_PREBUILT=1)."
+else
+    # Cached after the first run; -q keeps the layer log out of the build output.
+    echo "Building build image if needed (first run downloads the Windows SDK and takes several minutes)..."
+    docker build -q -t "${IMAGE}" docker >/dev/null
+fi
 
 # The container runs as the calling user, so build outputs aren't owned by root; HOME=/tmp
 # gives CMake a writable home.
