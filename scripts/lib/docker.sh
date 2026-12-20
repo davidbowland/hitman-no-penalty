@@ -3,7 +3,7 @@
 # Takes the Docker build lock (scripts/lib/lock.sh) until the caller exits, fetches the
 # DevPkg (unless the caller set NP_SKIP_DEVPKG=1), builds the hitman-no-penalty-build image
 # if needed, and defines docker_run. With NP_IMAGE_PREBUILT=1 (set by CI, which builds the
-# image with buildx and the GitHub Actions layer cache before the scripts run), it skips the
+# image with Buildx and the GitHub Actions layer cache before the scripts run), it skips the
 # build and only checks that the image exists.
 
 # shellcheck source=scripts/lib/lock.sh
@@ -16,7 +16,7 @@ if [ "${NP_SKIP_DEVPKG:-}" != 1 ]; then
     scripts/fetch-devpkg.sh
 fi
 if [ "${NP_IMAGE_PREBUILT:-}" = 1 ]; then
-    # The caller built the image already. A plain docker build here wouldn't reuse the buildx
+    # The caller built the image already. A plain docker build here wouldn't reuse the Buildx
     # layer cache, so it would rebuild the image from scratch.
     if ! docker image inspect "${IMAGE}" >/dev/null 2>&1; then
         echo "NP_IMAGE_PREBUILT=1, but the ${IMAGE} image doesn't exist. Build it first, or unset NP_IMAGE_PREBUILT." >&2
