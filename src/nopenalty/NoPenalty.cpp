@@ -106,6 +106,9 @@ NoPenalty::~NoPenalty() {
     if (m_FrameUpdateRegistered) {
         const ZMemberDelegate<NoPenalty, void(const SGameUpdateEvent&)> s_Delegate(this, &NoPenalty::OnFrameUpdate);
         Globals::GameLoopManager->UnregisterFrameUpdate(s_Delegate, 1, EUpdateMode::eUpdatePlayMode);
+        const ZMemberDelegate<NoPenalty, void(const SGameUpdateEvent&)> s_RestartDelegate(this,
+                                                                                          &NoPenalty::OnRestartUpdate);
+        Globals::GameLoopManager->UnregisterFrameUpdate(s_RestartDelegate, 1, EUpdateMode::eUpdateAlways);
     }
 
     try {
@@ -334,6 +337,9 @@ size_t NoPenalty::LoadChoice(std::string_view p_Key, std::span<const np::Setting
 void NoPenalty::OnEngineInitialized() {
     const ZMemberDelegate<NoPenalty, void(const SGameUpdateEvent&)> s_Delegate(this, &NoPenalty::OnFrameUpdate);
     Globals::GameLoopManager->RegisterFrameUpdate(s_Delegate, 1, EUpdateMode::eUpdatePlayMode);
+    const ZMemberDelegate<NoPenalty, void(const SGameUpdateEvent&)> s_RestartDelegate(this,
+                                                                                      &NoPenalty::OnRestartUpdate);
+    Globals::GameLoopManager->RegisterFrameUpdate(s_RestartDelegate, 1, EUpdateMode::eUpdateAlways);
     m_FrameUpdateRegistered = true;
 }
 
@@ -637,7 +643,7 @@ DEFINE_PLUGIN_DETOUR(NoPenalty, void, ZEntitySceneContext_SetLoadingStage, ZEnti
     (void)p_Hook; // declared by DEFINE_PLUGIN_DETOUR
     GuardedHook("SetLoadingStage hook", [&] {
         LogTo(np::LogTopic::GameEvents, "loading stage {}", EnumLabel(StageName(stage), stage));
-        // Before this stage changes anything (the frame update does not run
+        // Before this stage changes anything (OnFrameUpdate does not run
         // while the pause menu is open, where the exit happens).
         ReadRequestedMissionFlags("loading stage");
         SendQueuedIncrements("loading stage");
@@ -841,9 +847,7 @@ DEFINE_PLUGIN_DETOUR(NoPenalty, void, ZAchievementManagerSimple_OnEventSent, ZAc
 
 void NoPenalty::OnFrameUpdate(const SGameUpdateEvent& /*p_UpdateEvent*/) {
     GuardedHook("frame update", [&] {
-        if (m_RestartRequested.exchange(false))
-            SendRestartLevel();
-
+        m_LastPlayUpdateMs.store(SteadyNowMs());
         ReadRequestedMissionFlags("frame update");
 
         // The restarted mission loaded the death's stale failure mark (its
@@ -856,8 +860,16 @@ void NoPenalty::OnFrameUpdate(const SGameUpdateEvent& /*p_UpdateEvent*/) {
         RunRequestedWoundedClear();
         RestoreTools();
         RetryPendingFiles();
-        CheckRestartWatchdog();
         CheckExitGuardTimers();
+    });
+}
+
+void NoPenalty::OnRestartUpdate(const SGameUpdateEvent& /*p_UpdateEvent*/) {
+    GuardedHook("restart update", [&] {
+        if (m_RestartRequested.exchange(false))
+            SendRestartLevel();
+
+        CheckRestartWatchdog();
     });
 }
 

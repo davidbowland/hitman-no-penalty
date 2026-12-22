@@ -148,8 +148,8 @@ void NoPenalty::ReadHardcoreAtPlaying() {
           np::HardcoreText(m_Hardcore.load()));
 }
 
-// Game thread, frame update: signals RestartLevel on the level-control entity,
-// as the game's own restart does.
+// Game thread, OnRestartUpdate, so also while paused: signals RestartLevel on
+// the level-control entity, as the game's own restart does.
 void NoPenalty::SendRestartLevel() {
     OverlaySnapshot s_Snapshot;
     {
@@ -181,7 +181,12 @@ void NoPenalty::SendRestartLevel() {
         ~SendingRestart() { t_SendingRestart = false; }
     };
 
-    LogTo(np::LogTopic::Restart, "restart: sending RestartLevel to the level-control entity in {}", s_Snapshot.scene);
+    // Much longer than a frame: play-mode updates were stopped, as when paused.
+    const int64_t s_LastPlay = m_LastPlayUpdateMs.load();
+    LogTo(np::LogTopic::Restart,
+          "restart: sending RestartLevel to the level-control entity in {}; last play-mode update: {}",
+          s_Snapshot.scene,
+          s_LastPlay == 0 ? std::string("none yet") : fmt::format("{} ms ago", SteadyNowMs() - s_LastPlay));
     DWORD s_Fault = 0;
     {
         const SendingRestart s_Tag;
@@ -209,7 +214,7 @@ void NoPenalty::SendRestartLevel() {
     }
 }
 
-// Frame update and overlay draw (the frame update does not run while paused).
+// OnRestartUpdate and overlay draw, so it also runs while paused.
 // Allows a new restart once kRestartWatchdogMs pass after RestartLevel with no
 // scene clear or load.
 void NoPenalty::CheckRestartWatchdog() {
