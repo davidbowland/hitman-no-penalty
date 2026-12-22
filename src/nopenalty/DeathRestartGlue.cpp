@@ -164,7 +164,7 @@ void NoPenalty::OnDeathEvent(uint32_t p_EventIndex, std::string_view p_Name) {
     }
 
     m_RestartRequested.store(true);
-    std::string s_Line = fmt::format("death restart: 47 died ({}); restarting at the next restart update", s_Where);
+    std::string s_Line = fmt::format("death restart: 47 died ({}); restart requested", s_Where);
     LogTo(np::LogTopic::Restart, "{}", s_Line);
     NoteRestart(std::move(s_Line));
 }

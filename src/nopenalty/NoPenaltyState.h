@@ -159,8 +159,9 @@ struct ProbeCounters {
     std::atomic<bool> sceneMissionCompleted = false; // MissionCompleted_Event sent
     std::atomic<uint32_t> sceneCpdSets = 0;
     std::mutex exitGateMutex;
-    std::string sceneExitGate;                    // the last exit_gate event's gate name and repository id
-    std::atomic<int64_t> contractEndAtMs = 0;     // a mission's ContractEnd, until the next scene load (0: none)
+    std::string sceneExitGate; // the last exit_gate event's gate name and repository id
+    std::atomic<int64_t> contractEndAtMs =
+        0; // a mission's ContractEnd, until the next scene load (0: none); no restart after it
     std::atomic<uint64_t> contractEndActions = 0; // menu actions of the scene at the ContractEnd
     std::atomic<int> endScreenBeats = 0;
 };
@@ -177,6 +178,10 @@ struct KeepPlayableState {
 
 // What is tracked of the last armed exit, past the guard itself.
 struct ExitTracking {
+    // The player chose the pause menu's Exit (np::IsPauseExitSignal), whether or not auto_arm_exit is on; a
+    // prestige failure then requests no restart. Reset at scene load and clear.
+    std::atomic<bool> pauseExitChosen = false;
+
     // Mission-flag readings (LogMissionFlags) requested at arming or at the first block (kRead* bits), run on
     // the game thread at the next frame update or loading stage.
     static constexpr uint8_t kReadAtArm = 1;

@@ -77,7 +77,8 @@ void NoPenalty::OnPrestigeSignal(bool p_Output, uint64_t p_EntityId, uint32_t p_
     const std::string& s_Scene = s_Loaded.scene;
     const np::PrestigeRestartDecision s_Decision = np::DecidePrestigeRestart(
         m_AutoRestartPrestige, s_Loaded.inLoadedMission, m_Hardcore.load(), m_PrestigeRestartDone.load(),
-        ExitActive() && !m_Death.isProtected.load(), m_Probe.contractEndAtMs.load() != 0, p_EntityId, p_PinId, p_Bool);
+        m_Exit.pauseExitChosen.load() || (ExitActive() && !m_Death.isProtected.load()),
+        m_Probe.contractEndAtMs.load() != 0, p_EntityId, p_PinId, p_Bool);
 
     if (s_Decision == np::PrestigeRestartDecision::Ignore)
         return;
@@ -109,7 +110,7 @@ void NoPenalty::OnPrestigeSignal(bool p_Output, uint64_t p_EntityId, uint32_t p_
 
     m_RestartRequested.store(true);
     std::string s_Line = fmt::format("prestige restart: the prestige objective failed on hardcore ({:016x} {}) in {}; "
-                                     "restarting at the next restart update",
+                                     "restart requested",
                                      p_EntityId, PinLabel(p_PinId), s_Scene);
     LogTo(np::LogTopic::Restart, "{}", s_Line);
     NoteRestart(std::move(s_Line));

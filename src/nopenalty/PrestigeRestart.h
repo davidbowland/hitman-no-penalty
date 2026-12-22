@@ -24,13 +24,13 @@ enum class PrestigeRestartDecision : uint8_t {
     UnknownMode, // the failure, but the hardcore state was never read
     NotLoaded,   // the failure, but not in a Freelancer mission that finished loading
     AlreadyDone, // the failure again in the same scene (one restart per scene)
-    ExitUsed,    // the failure, but the player's penalty-free exit is armed or under way
+    ExitUsed,    // the failure, but the player is exiting the mission
     MissionOver, // the failure, but the mission already ended (ContractEnd sent)
 };
 
 // Whether an output pin signal restarts the mission. p_Hardcore is empty when
-// the hardcore state is unknown. p_PlayerExitActive: the penalty-free exit is
-// armed or under way, and not for a death's restart.
+// the hardcore state is unknown. p_PlayerExitActive: the player chose the
+// pause menu's Exit, or armed the penalty-free exit.
 PrestigeRestartDecision DecidePrestigeRestart(bool p_Enabled, bool p_InLoadedMission, std::optional<bool> p_Hardcore,
                                               bool p_AlreadyThisScene, bool p_PlayerExitActive, bool p_MissionEnded,
                                               uint64_t p_EntityId, uint32_t p_PinId, std::optional<bool> p_BoolData);

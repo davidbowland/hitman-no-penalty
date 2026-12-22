@@ -420,6 +420,7 @@ DEFINE_PLUGIN_DETOUR(NoPenalty, bool, ZEntitySceneContext_LoadScene, ZEntityScen
             m_Probe.progressSignals[i].store(0);
         }
         m_PrestigeRestartDone.store(false);
+        m_Exit.pauseExitChosen.store(false);
         m_Death.restartDone.store(false);
         m_Death.isProtected.store(false);
         m_Death.missionCpdRestoreRequested.store(false);
@@ -565,6 +566,7 @@ DEFINE_PLUGIN_DETOUR(NoPenalty, void, ZEntitySceneContext_ClearScene, ZEntitySce
 
         m_Death.missionCpdRestoreRequested.store(false);
         m_PrestigeRestartDone.store(false);
+        m_Exit.pauseExitChosen.store(false);
         m_Death.restartDone.store(false);
         m_Death.isProtected.store(false);
 

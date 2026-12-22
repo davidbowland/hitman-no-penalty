@@ -49,7 +49,7 @@ std::string_view PrestigeRestartWhyNot(PrestigeRestartDecision p_Decision) {
         case PrestigeRestartDecision::UnknownMode: return "the hardcore state was never read";
         case PrestigeRestartDecision::NotLoaded: return "not in a Freelancer mission that has finished loading";
         case PrestigeRestartDecision::AlreadyDone: return "the mission is already restarting for it";
-        case PrestigeRestartDecision::ExitUsed: return "the penalty-free exit is armed or under way";
+        case PrestigeRestartDecision::ExitUsed: return "the player is exiting the mission";
         case PrestigeRestartDecision::MissionOver: return "the mission already ended (ContractEnd was sent)";
     }
 
