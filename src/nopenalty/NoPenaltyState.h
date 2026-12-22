@@ -160,8 +160,8 @@ struct ProbeCounters {
     std::atomic<uint32_t> sceneCpdSets = 0;
     std::mutex exitGateMutex;
     std::string sceneExitGate; // the last exit_gate event's gate name and repository id
-    std::atomic<int64_t> contractEndAtMs =
-        0; // a mission's ContractEnd, until the next scene load (0: none); no restart after it
+    // A mission's ContractEnd, until the next scene load (0: none); no restart is requested or resent after it.
+    std::atomic<int64_t> contractEndAtMs = 0;
     std::atomic<uint64_t> contractEndActions = 0; // menu actions of the scene at the ContractEnd
     std::atomic<int> endScreenBeats = 0;
 };

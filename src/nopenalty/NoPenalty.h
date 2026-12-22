@@ -7,6 +7,7 @@
 #include "SafehouseArrival.h"
 #include "HardcoreToggle.h"
 #include "PrestigeRestart.h"
+#include "RestartResend.h"
 #include "QuickStart.h"
 #include "Territory.h"
 #include "Tools.h"
@@ -312,6 +313,7 @@ private:
     // Registered for every update, paused or not: sends a requested restart and runs the restart watchdog.
     void OnRestartUpdate(const SGameUpdateEvent& p_UpdateEvent);
     void SendRestartLevel();
+    void ResendRestart();
     ZEntityRef GetLevelControlEntity(std::string* p_Reason);
     void FailRestart(const std::string& p_Reason);
     void CheckRestartWatchdog();
@@ -396,8 +398,10 @@ private:
     ZEntityRef m_LevelControlEntity;
     // Set by the prestige and death restarts, sent by the next OnRestartUpdate.
     std::atomic<bool> m_RestartRequested = false;
-    // steady_clock ms when OnFrameUpdate last ran, 0 before its first run; for SendRestartLevel's log line.
+    // steady_clock ms when OnFrameUpdate last ran, 0 before its first run; tells SendRestartLevel of a pause.
     std::atomic<int64_t> m_LastPlayUpdateMs = 0;
+    // Sends a restart ignored while paused once more. Game thread; reset on scene load and clear.
+    np::RestartResend m_RestartResend;
     // Set with m_RestartRequested; while set, further requests are ignored. Cleared on scene load and clear,
     // when the restart could not be sent, and by the restart watchdog.
     std::atomic<bool> m_RestartPending = false;

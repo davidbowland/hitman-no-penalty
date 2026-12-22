@@ -188,6 +188,8 @@ void NoPenalty::SendRestartLevel() {
           "restart: sending RestartLevel to the level-control entity in {}; last play-mode update: {}",
           s_Snapshot.scene,
           s_LastPlay == 0 ? std::string("none yet") : fmt::format("{} ms ago", SteadyNowMs() - s_LastPlay));
+    // Before the signal, so a scene clear inside it still resets this.
+    m_RestartResend.OnSend(SteadyNowMs(), s_LastPlay);
     DWORD s_Fault = 0;
     {
         const SendingRestart s_Tag;
@@ -213,6 +215,22 @@ void NoPenalty::SendRestartLevel() {
         LogTo(np::LogTopic::Restart, "restart: sent");
         NoteRestart("restart: sent");
     }
+}
+
+// Play-mode frame update: sends a restart the game ignored while paused once
+// more (np::RestartResend), unless the player is leaving or the mission ended.
+void NoPenalty::ResendRestart() {
+    if (m_Exit.pauseExitChosen.load() || m_Probe.contractEndAtMs.load() != 0) {
+        m_RestartResend.Reset();
+        return;
+    }
+
+    if (!m_RestartResend.OnPlayUpdate(SteadyNowMs()))
+        return;
+
+    m_RestartPending.store(true);
+    LogTo(np::LogTopic::Restart, "restart: no reload since the restart sent while paused; sending it once more");
+    SendRestartLevel();
 }
 
 // OnRestartUpdate and overlay draw, so it also runs while paused.
