@@ -124,22 +124,21 @@ enum class DeathCpdStep : uint8_t {
 // What to do at eLoading_ScenePlaying. p_RestorePending is set at a death
 // restart's scene clear and survives a same-mission load (DeathRestartLoad). The
 // values are kept whether or not the setting is on, since it can be turned on
-// before 47 dies. A restarted mission never replaces the kept values, since its
-// own carry the death's.
+// before 47 dies. While a restore is pending they are not replaced, since the
+// restarted mission's own carry the death's.
 DeathCpdStep DeathCpdAtPlaying(bool p_IsMission, bool p_RestorePending);
 
-// At a scene clear: whether it is a death restart's with values kept, so they
-// are written back now. Here and in the restart state, that is any restart of a
-// mission whose save may hold a death's values: the mod's own after the death,
-// and any later one (the pause menu's or the prestige restart), which loads them
-// from the save again.
 struct DeathClearInputs {
     bool diedProtected = false;  // 47 died in this scene with the save protected (DeathProtect::Protect)
     bool restartStarted = false; // RestartLevel was sent, or the game reported a restart
     bool haveKept = false;
-    bool deathInSave = false; // an earlier attempt at this mission ended in a death restart
+    bool deathInSave = false; // an earlier attempt ended in a death restart, and none has failed on its own since
 };
 
+// A death restart is any restart of a mission whose save may hold a death's
+// values: the one after the death, and any later one (the pause menu's or the
+// prestige restart), which loads them from the save again. True at the scene
+// clear of one with values kept, so they are written back now.
 bool DeathCpdAtClear(const DeathClearInputs& p_Inputs);
 
 // A death restart usually replays the scene without a load, but on some maps
@@ -156,7 +155,7 @@ enum class DeathRestartLoad : uint8_t {
 };
 
 // p_RestartUnderWay: a death restart's scene clear happened and no scene has
-// reached playing since; p_RestartScene: the dying mission's scene resource;
+// reached playing since; p_RestartScene: the restarted mission's scene resource;
 // p_LoadScene and p_LoadIsMission: the scene now loading.
 DeathRestartLoad DecideDeathRestartLoad(bool p_RestartUnderWay, std::string_view p_RestartScene,
                                         std::string_view p_LoadScene, bool p_LoadIsMission);

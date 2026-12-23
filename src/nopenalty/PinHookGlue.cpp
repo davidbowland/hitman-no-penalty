@@ -170,8 +170,11 @@ bool NoPenalty::OnPin(bool p_Output, const ZEntityRef& p_Entity, uint32_t p_PinI
                                    np::PickCountsFailure(s_Entity.id, p_PinId));
 
     // The attempt failed on its own: a later restart must not undo it.
-    if (s_Pair == np::BlockPair::GateOut && !s_Decision.block)
-        m_Death.deathInSave.store(false);
+    if (s_Pair == np::BlockPair::GateOut && !s_Decision.block && m_Death.deathInSave.exchange(false))
+        LogTo(np::LogTopic::Restart,
+              "death restart: this attempt failed on its own ({:016x} Out ran unblocked): a later restart "
+              "writes nothing back",
+              s_Entity.id);
 
     // The hardcore toggle guard and the abort's blocks: the toggle and
     // AbortCampaign are seen before they run, so the signals they start find

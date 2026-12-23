@@ -548,8 +548,8 @@ DEFINE_PLUGIN_DETOUR(NoPenalty, void, ZEntitySceneContext_ClearScene, ZEntitySce
         if (s_RestartEvent)
             m_Probe.contractEndAtMs.store(0);
 
-        // A death restart's clear: the death's CPD values are written back
-        // below, before the scene goes (np::DeathCpdAtClear). After the death, the
+        // A death restart's clear: the kept CPD values are written back over the
+        // death's below, before the scene goes (np::DeathCpdAtClear). After the death, the
         // pause menu's Restart counts too, in case the mod's did not work. So does
         // any restart of a later attempt, which loads the death's values from the save.
         np::DeathClearInputs s_Clear {
@@ -616,6 +616,11 @@ DEFINE_PLUGIN_DETOUR(NoPenalty, void, ZEntitySceneContext_ClearScene, ZEntitySce
         }
 
         if (s_DeathRestartClear) {
+            if (!s_Clear.diedProtected)
+                LogTo(np::LogTopic::Restart,
+                      "death restart: 47 did not die in this attempt, but the save may still hold an earlier "
+                      "attempt's death: handled as a death restart");
+
             {
                 std::lock_guard s_Lock(m_SnapshotMutex);
                 m_Death.restartScene = m_Snapshot.scene;

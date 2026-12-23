@@ -231,8 +231,9 @@ TEST_CASE("death restart: the scene clear writes the kept values back") {
     };
 
     // No death, no restart, or nothing kept: nothing.
-    CHECK_FALSE(with([](auto& i) { i.diedProtected = false; }));  // the mod's prestige restart
-    CHECK_FALSE(with([](auto& i) { i.restartStarted = false; })); // decided, but no restart followed
+    CHECK_FALSE(
+        with([](auto& i) { i.diedProtected = false; })); // a restart with no death in this or an earlier attempt
+    CHECK_FALSE(with([](auto& i) { i.restartStarted = false; })); // 47 died, but no restart followed
     CHECK_FALSE(with([](auto& i) { i.haveKept = false; }));
 }
 

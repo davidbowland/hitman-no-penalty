@@ -44,7 +44,7 @@ struct DeathRestartState {
     // attempt fails on its own (pin hooks, any thread).
     std::atomic<bool> deathInSave = false;
     // Game thread. From a death restart's scene clear until the next scene reaches playing, the restart is
-    // under way and restartScene is the dying mission's scene resource. A load of that same mission in between
+    // under way and restartScene is the restarted mission's scene resource. A load of that same mission in between
     // is the restart's own (np::DecideDeathRestartLoad), not the mission being left.
     bool restartUnderWay = false;
     std::string restartScene;
