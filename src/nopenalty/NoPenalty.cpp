@@ -467,7 +467,6 @@ DEFINE_PLUGIN_DETOUR(NoPenalty, bool, ZEntitySceneContext_LoadScene, ZEntityScen
         m_LevelControlEntity = {};
         m_RestartRequested.store(false);
         m_RestartSentAtMs.store(0);
-        m_RestartResend.Reset();
         m_RestartPending.store(false);
 
         const std::string s_Scene(s_SceneView);
@@ -574,7 +573,6 @@ DEFINE_PLUGIN_DETOUR(NoPenalty, void, ZEntitySceneContext_ClearScene, ZEntitySce
         m_LevelControlEntity = {};
         m_RestartRequested.store(false);
         m_RestartSentAtMs.store(0);
-        m_RestartResend.Reset();
         m_RestartPending.store(false);
 
         UpdateSnapshot([](OverlaySnapshot& p_Snapshot) { p_Snapshot.isPlaying = false; });
@@ -852,7 +850,6 @@ DEFINE_PLUGIN_DETOUR(NoPenalty, void, ZAchievementManagerSimple_OnEventSent, ZAc
 void NoPenalty::OnFrameUpdate(const SGameUpdateEvent& /*p_UpdateEvent*/) {
     GuardedHook("frame update", [&] {
         m_LastPlayUpdateMs.store(SteadyNowMs());
-        ResendRestart();
         ReadRequestedMissionFlags("frame update");
 
         // The restarted mission loaded the death's stale failure mark (its

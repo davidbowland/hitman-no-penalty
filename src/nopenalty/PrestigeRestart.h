@@ -29,10 +29,10 @@ enum class PrestigeRestartDecision : uint8_t {
 };
 
 // Whether an output pin signal restarts the mission. p_Hardcore is empty when
-// the hardcore state is unknown. p_PlayerExitActive: the player chose the
-// pause menu's Exit, or armed the penalty-free exit.
+// the hardcore state is unknown. p_ExitChosen: the player chose the pause menu's
+// Exit.
 PrestigeRestartDecision DecidePrestigeRestart(bool p_Enabled, bool p_InLoadedMission, std::optional<bool> p_Hardcore,
-                                              bool p_AlreadyThisScene, bool p_PlayerExitActive, bool p_MissionEnded,
+                                              bool p_AlreadyThisScene, bool p_ExitChosen, bool p_MissionEnded,
                                               uint64_t p_EntityId, uint32_t p_PinId, std::optional<bool> p_BoolData);
 
 // For the log: why a failure did not restart the mission ("" for Ignore and Restart).

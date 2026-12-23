@@ -15,7 +15,7 @@ bool IsPrestigeFailSignal(uint64_t p_EntityId, uint32_t p_PinId, std::optional<b
 }
 
 PrestigeRestartDecision DecidePrestigeRestart(bool p_Enabled, bool p_InLoadedMission, std::optional<bool> p_Hardcore,
-                                              bool p_AlreadyThisScene, bool p_PlayerExitActive, bool p_MissionEnded,
+                                              bool p_AlreadyThisScene, bool p_ExitChosen, bool p_MissionEnded,
                                               uint64_t p_EntityId, uint32_t p_PinId, std::optional<bool> p_BoolData) {
     if (!p_Enabled || !IsPrestigeFailSignal(p_EntityId, p_PinId, p_BoolData))
         return PrestigeRestartDecision::Ignore;
@@ -32,7 +32,7 @@ PrestigeRestartDecision DecidePrestigeRestart(bool p_Enabled, bool p_InLoadedMis
     if (p_AlreadyThisScene)
         return PrestigeRestartDecision::AlreadyDone;
 
-    if (p_PlayerExitActive)
+    if (p_ExitChosen)
         return PrestigeRestartDecision::ExitUsed;
 
     if (p_MissionEnded)

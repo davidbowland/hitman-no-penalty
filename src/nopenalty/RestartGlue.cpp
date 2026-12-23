@@ -77,8 +77,7 @@ void NoPenalty::OnPrestigeSignal(bool p_Output, uint64_t p_EntityId, uint32_t p_
     const std::string& s_Scene = s_Loaded.scene;
     const np::PrestigeRestartDecision s_Decision = np::DecidePrestigeRestart(
         m_AutoRestartPrestige, s_Loaded.inLoadedMission, m_Hardcore.load(), m_PrestigeRestartDone.load(),
-        m_Exit.pauseExitChosen.load() || (ExitActive() && !m_Death.isProtected.load()),
-        m_Probe.contractEndAtMs.load() != 0, p_EntityId, p_PinId, p_Bool);
+        m_Exit.pauseExitChosen.load(), m_Probe.contractEndAtMs.load() != 0, p_EntityId, p_PinId, p_Bool);
 
     if (s_Decision == np::PrestigeRestartDecision::Ignore)
         return;
@@ -188,8 +187,6 @@ void NoPenalty::SendRestartLevel() {
           "restart: sending RestartLevel to the level-control entity in {}; last play-mode update: {}",
           s_Snapshot.scene,
           s_LastPlay == 0 ? std::string("none yet") : fmt::format("{} ms ago", SteadyNowMs() - s_LastPlay));
-    // Before the signal, so a scene clear inside it still resets this.
-    m_RestartResend.OnSend(SteadyNowMs(), s_LastPlay);
     DWORD s_Fault = 0;
     {
         const SendingRestart s_Tag;
@@ -217,22 +214,6 @@ void NoPenalty::SendRestartLevel() {
     }
 }
 
-// Play-mode frame update: sends a restart the game ignored while paused once
-// more (np::RestartResend), unless the player is leaving or the mission ended.
-void NoPenalty::ResendRestart() {
-    if (m_Exit.pauseExitChosen.load() || m_Probe.contractEndAtMs.load() != 0) {
-        m_RestartResend.Reset();
-        return;
-    }
-
-    if (!m_RestartResend.OnPlayUpdate(SteadyNowMs()))
-        return;
-
-    m_RestartPending.store(true);
-    LogTo(np::LogTopic::Restart, "restart: no reload since the restart sent while paused; sending it once more");
-    SendRestartLevel();
-}
-
 // OnRestartUpdate and overlay draw, so it also runs while paused.
 // Allows a new restart once kRestartWatchdogMs pass after RestartLevel with no
 // scene clear or load.
@@ -247,8 +228,9 @@ void NoPenalty::CheckRestartWatchdog() {
 
     // Cleared first, so a throw while writing the line can't leave restarts blocked.
     m_RestartPending.store(false);
-    std::string s_Line = fmt::format("restart: sent but no reload seen within {} s; a new restart can be requested",
-                                     kRestartWatchdogMs / 1000);
+    std::string s_Line =
+        fmt::format("restart: sent, but the mission did not reload within {} s; use the pause menu's Restart",
+                    kRestartWatchdogMs / 1000);
     LogTo(np::LogTopic::Restart, "{}", s_Line);
     NoteRestart(std::move(s_Line));
 }
