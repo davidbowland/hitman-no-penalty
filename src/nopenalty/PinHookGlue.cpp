@@ -99,7 +99,7 @@ bool NoPenalty::OnPin(bool p_Output, const ZEntityRef& p_Entity, uint32_t p_PinI
     // its payout HUD's "MissionFailed" OnTrue would zero the payout for the
     // whole attempt (np::StaleFailWatch).
     if (p_Output && s_Entity.id == np::kPayoutFailedChanged) {
-        const np::StaleFailPin s_Stale = m_Death.staleFailWatch.OnPin(s_Entity.id, p_PinId);
+        const np::StaleFailPin s_Stale = m_Death.tracker.StaleFail().OnPin(s_Entity.id, p_PinId);
 
         if (s_Stale != np::StaleFailPin::Ignore)
             OnStaleFailPin(s_Stale);
@@ -170,7 +170,7 @@ bool NoPenalty::OnPin(bool p_Output, const ZEntityRef& p_Entity, uint32_t p_PinI
                                    np::PickCountsFailure(s_Entity.id, p_PinId));
 
     // The attempt failed on its own: a later restart must not undo it.
-    if (s_Pair == np::BlockPair::GateOut && !s_Decision.block && m_Death.deathInSave.exchange(false))
+    if (s_Pair == np::BlockPair::GateOut && !s_Decision.block && m_Death.tracker.OnOwnFailure())
         LogTo(np::LogTopic::Restart,
               "death restart: this attempt failed on its own ({:016x} Out ran unblocked): a later restart "
               "writes nothing back",

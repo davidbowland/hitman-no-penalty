@@ -216,16 +216,15 @@ void NoPenalty::CheckDeathCpdSet(uint32_t p_EventIndex, std::string_view p_CpdSe
 void NoPenalty::KeepDeathCpd() {
     const auto s_Values = np::DeathCpdValues();
     std::string s_Line;
-    bool s_Any = false;
+    np::KeptCpd s_Kept;
 
     for (size_t i = 0; i < s_Values.size(); ++i) {
         ZEntityRef s_Entity;
         std::string s_Text;
-        m_Death.cpdKept[i] = ReadCpd(s_Values[i], &s_Entity, &s_Text);
-        s_Any |= m_Death.cpdKept[i].has_value();
+        s_Kept.death[i] = ReadCpd(s_Values[i], &s_Entity, &s_Text);
         s_Line += fmt::format("{}{} ({}) {}", s_Line.empty() ? "" : ", ", s_Values[i].name, s_Values[i].cpdKey,
-                              m_Death.cpdKept[i] ? CpdNumberText(s_Values[i].kind, *m_Death.cpdKept[i])
-                                                 : fmt::format("<not read: {}>", s_Text));
+                              s_Kept.death[i] ? CpdNumberText(s_Values[i].kind, *s_Kept.death[i])
+                                              : fmt::format("<not read: {}>", s_Text));
     }
 
     // The mission brick's CPD may load after playing, so these may still be
@@ -237,15 +236,14 @@ void NoPenalty::KeepDeathCpd() {
     for (size_t i = 0; i < s_Mission.size(); ++i) {
         ZEntityRef s_Entity;
         std::string s_Text;
-        m_Death.missionCpdKept[i] = ReadCpd(s_Mission[i], &s_Entity, &s_Text);
-        s_Any |= m_Death.missionCpdKept[i].has_value();
+        s_Kept.mission[i] = ReadCpd(s_Mission[i], &s_Entity, &s_Text);
         s_MissionLine +=
             fmt::format("{}{} {}", s_MissionLine.empty() ? "" : ", ", MissionCpdLabel(s_Mission[i], s_Territory),
-                        m_Death.missionCpdKept[i] ? CpdNumberText(s_Mission[i].kind, *m_Death.missionCpdKept[i])
-                                                  : fmt::format("<not read: {}>", s_Text));
+                        s_Kept.mission[i] ? CpdNumberText(s_Mission[i].kind, *s_Kept.mission[i])
+                                          : fmt::format("<not read: {}>", s_Text));
     }
 
-    m_Death.haveKept = s_Any;
+    m_Death.tracker.Keep(s_Kept);
     LogTo(np::LogTopic::Restart, "death restart: CPD kept at the attempt's start: {}; mission brick: {}", s_Line,
           s_MissionLine);
 }
@@ -255,7 +253,7 @@ void NoPenalty::KeepDeathCpd() {
 // its playing.
 void NoPenalty::RestoreDeathCpd(std::string_view p_Moment) {
     const auto s_Values = np::DeathCpdValues();
-    const CpdRestore s_Restore = RestoreCpdValues(s_Values, m_Death.cpdKept, DeathCpdLabel);
+    const CpdRestore s_Restore = RestoreCpdValues(s_Values, m_Death.tracker.Kept().death, DeathCpdLabel);
 
     LogTo(np::LogTopic::Restart, "death restart: CPD written back at {}: {} of {} written, {} took effect: {}",
           p_Moment, s_Restore.written, s_Values.size(), s_Restore.took, s_Restore.line);
@@ -269,7 +267,7 @@ void NoPenalty::RestoreMissionCpd(std::string_view p_Moment) {
     const auto s_Values = np::MissionCpdValues();
     const int s_Territory = m_ExitGuard.MissionTerritory();
     const CpdRestore s_Restore =
-        RestoreCpdValues(s_Values, m_Death.missionCpdKept, [s_Territory](const np::MissionCpdValue& p_Value) {
+        RestoreCpdValues(s_Values, m_Death.tracker.Kept().mission, [s_Territory](const np::MissionCpdValue& p_Value) {
             return MissionCpdLabel(p_Value, s_Territory);
         });
 
@@ -284,7 +282,7 @@ void NoPenalty::OnStaleFailPin(np::StaleFailPin p_Decision) {
     GuardedHook("death restart: logging the payout failure pin", [&] {
         if (p_Decision == np::StaleFailPin::Block) {
             // Only in the restarted mission (not the dying one's teardown).
-            if (m_Death.staleFailWatch.GetState() == np::StaleFailWatch::State::Live)
+            if (m_Death.tracker.StaleFail().GetState() == np::StaleFailWatch::State::Live)
                 m_Death.missionCpdRestoreRequested.store(true);
 
             if (m_Death.staleFailBlocks.fetch_add(1) == 0)
@@ -339,19 +337,13 @@ void NoPenalty::CheckRestartedCpdSet(uint32_t p_EventIndex, std::string_view p_C
     DeletePendingExit(fmt::format("CpdSet #{} saved {} false", p_EventIndex, s_Key));
 }
 
-// Game thread, at eLoading_ScenePlaying (np::DeathCpdAtPlaying).
+// Game thread, at eLoading_ScenePlaying (np::DeathRestartTracker::OnPlaying).
 void NoPenalty::DeathCpdAtPlaying() {
-    const np::DeathCpdStep s_Step = np::DeathCpdAtPlaying(m_MissionOrTeardown.load(), m_Death.restorePending);
-
-    switch (s_Step) {
+    switch (m_Death.tracker.OnPlaying(m_MissionOrTeardown.load())) {
         case np::DeathCpdStep::None: break;
         case np::DeathCpdStep::Keep: KeepDeathCpd(); break;
-        case np::DeathCpdStep::Restore:
-            m_Death.restorePending = false;
-            RestoreDeathCpd("the restarted mission reaching playing");
-            break;
+        case np::DeathCpdStep::Restore: RestoreDeathCpd("the restarted mission reaching playing"); break;
         case np::DeathCpdStep::Drop:
-            m_Death.restorePending = false;
             LogTo(np::LogTopic::Restart,
                   "death restart: a scene other than the restarted mission reached playing; the CPD "
                   "check for the restarted mission is dropped");
