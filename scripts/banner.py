@@ -9,11 +9,9 @@ banner, such as NoPenalty-banner; with no names, builds every banner)
 
 packaging/banner.json holds mods, a list. Each mod has title, tagline, and banners, a list
 of layouts. Each layout has name (saved as banner/<title without spaces>-<name>.jpg), size
-[width, height], grid [columns, rows], and shots. To show the title and tagline, add
-title_size and tagline_size (the largest point sizes tried; text shrinks to fit) and either
-box [width, height], a title box over the center of the grid, or band, the height of a title
-strip below the grid. A box covers the corners of the tiles nearest the center, so crop so
-that nothing important sits there. With neither, the banner has no title or tagline.
+[width, height], grid [columns, rows], and shots. To show the title and tagline, add band,
+the height of a title strip below the grid, and title_size and tagline_size (the largest
+point sizes tried; text shrinks to fit). Without band, the banner has no title or tagline.
 Optional: gap between tiles, bar (width of the red bar), pad (space beside the text),
 line_gap (space between the title and the tagline), caption_size, and inset (pixels that the
 site trims from each side: the tiles look equally wide after the trim, and captions stay
@@ -145,15 +143,9 @@ def compose(mod, layout, shots_dir):
     for text, tile, at in captions:
         draw_caption(draw, text, tile, at, layout.get("caption_size", 26))
 
-    if not band and "box" not in layout:
+    if not band:
         return canvas
-    if band:
-        box_w = width
-        box = (0, height - band, width, height)
-    else:
-        box_w, box_h = layout["box"]
-        box = ((width - box_w) // 2, (height - box_h) // 2,
-               (width + box_w) // 2, (height + box_h) // 2)
+    box = (0, height - band, width, height)
     overlay = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
     draw = ImageDraw.Draw(overlay)
     draw.rectangle(box, fill=DARK + (235,))
@@ -161,7 +153,7 @@ def compose(mod, layout, shots_dir):
     canvas = Image.alpha_composite(canvas.convert("RGBA"), overlay)
 
     draw = ImageDraw.Draw(canvas)
-    inner = box_w - bar - 2 * pad
+    inner = width - bar - 2 * pad
     title = fit_text(draw, mod["title"], inner, layout["title_size"], "heavy")
     tagline = fit_text(draw, mod["tagline"], inner, layout["tagline_size"], "demi")
     # Center the visible ink of both lines as one block, measured from each baseline, so
