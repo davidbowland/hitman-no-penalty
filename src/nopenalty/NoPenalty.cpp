@@ -195,13 +195,13 @@ void NoPenalty::Init() {
             }
         };
 
+        // Before the menu package and the hooks that read them.
+        s_ReadSettings([](const NpSetting& p_Setting) { return !p_Setting.live; });
+        s_ReadSettings([](const NpSetting& p_Setting) { return p_Setting.live && !p_Setting.topic; });
+
         // Before any partition is created (the detour below raises chunk0's
         // patch level only once the package is in place).
-        s_ReadSettings([](const NpSetting& p_Setting) { return !p_Setting.live; });
         InstallPauseRestart();
-
-        // Before the hooks that read them are added.
-        s_ReadSettings([](const NpSetting& p_Setting) { return p_Setting.live && !p_Setting.topic; });
 
         // Retired keys (np::kRetiredSettings) in an older ini are logged once and otherwise ignored. The SDK
         // cannot remove a key, so they stay in the file.

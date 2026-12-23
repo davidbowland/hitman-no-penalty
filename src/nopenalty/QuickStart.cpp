@@ -1,5 +1,7 @@
 #include "QuickStart.h"
 
+#include "DialogText.h"
+
 namespace np {
 
 namespace {
@@ -110,14 +112,17 @@ bool IsOwnMenuRpkg(std::span<const uint8_t> p_File) {
         return false;
 
     for (const pkg::PackageResource& s_Resource : s_Parsed.resources) {
-        const std::string_view s_Json(reinterpret_cast<const char*>(s_Resource.data.data()), s_Resource.data.size());
-        if (s_Resource.type != "JSON")
+        const std::string_view s_Data(reinterpret_cast<const char*>(s_Resource.data.data()), s_Resource.data.size());
+        const bool s_Text = s_Resource.hash == kDialogTextHash;
+
+        if (s_Resource.type != (s_Text ? "LOCR" : "JSON"))
             return false;
 
-        const bool s_Marked = s_Resource.hash == kRestartJsonHash
-                                  ? s_Json.find(FreelancerRestartClause()) != std::string_view::npos
-                                  : s_Json.find(kSafehouseAccept) != std::string_view::npos ||
-                                        s_Json.find(kEarlierSafehouseAccept) != std::string_view::npos;
+        const bool s_Marked = s_Text ? IsPatchedDialogText(s_Data)
+                              : s_Resource.hash == kRestartJsonHash
+                                  ? s_Data.find(FreelancerRestartClause()) != std::string_view::npos
+                                  : s_Data.find(kSafehouseAccept) != std::string_view::npos ||
+                                        s_Data.find(kEarlierSafehouseAccept) != std::string_view::npos;
 
         if (!s_Marked)
             return false;
@@ -132,8 +137,8 @@ std::vector<uint8_t> MenuPackage(std::span<const MenuFile> p_Files) {
     for (const MenuFile& s_File : p_Files) {
         pkg::PackageResource s_Resource;
         s_Resource.hash = s_File.hash;
-        s_Resource.type = "JSON";
-        s_Resource.data.assign(s_File.json.begin(), s_File.json.end());
+        s_Resource.type = s_File.type;
+        s_Resource.data.assign(s_File.data.begin(), s_File.data.end());
         s_Resources.push_back(std::move(s_Resource));
     }
 

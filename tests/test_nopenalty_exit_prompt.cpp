@@ -9,9 +9,9 @@ namespace {
 constexpr std::string_view kExitOriginal =
     "Are you sure you want to abort the mission? This will fail the mission. <br>You lose any collected items and half "
     "of your merces. If the mission is in alerted state, you also lose the campaign!";
-constexpr std::string_view kQuitOriginal =
-    "WARNING: If you quit now, you will fail the mission.<br>You lose all your collected items and half of your merces. "
-    "If the mission is in alerted state, you also lose the campaign.";
+constexpr std::string_view kQuitOriginal = "WARNING: If you quit now, you will fail the mission.<br>You lose all your "
+                                           "collected items and half of your merces. "
+                                           "If the mission is in alerted state, you also lose the campaign.";
 
 std::string Prompt(uint32_t p_Id, bool p_Showdown, np::AlertedAtStart p_Alerted) {
     const auto s_Text =

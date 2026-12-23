@@ -1,12 +1,14 @@
 // The menu package NoPenalty writes for the pause menu's Restart
-// (PauseRestartGlue.cpp) and the main menu's Freelancer tile
-// (QuickStartGlue.cpp): writing the package with restart.json and
-// dashboard.json, the patch-level detour that makes the game mount it, which
+// (PauseRestartGlue.cpp), the main menu's Freelancer tile
+// (QuickStartGlue.cpp) and the safehouse's confirmations (DialogText.h):
+// writing the package with restart.json, dashboard.json and the Freelancer
+// text file, the patch-level detour that makes the game mount it, which
 // package each menu file resolves to, and the log-only scan of server
 // responses.
 #include "NoPenalty.h"
 #include "NoPenaltyInternal.h"
 
+#include "DialogText.h"
 #include "Guard.h"
 #include "Inflate.h"
 #include "ModLog.h"
@@ -23,6 +25,7 @@
 #include <Glacier/ZResource.h>
 #include <Glacier/ZResourceID.h>
 
+#include <algorithm>
 #include <cstring>
 #include <exception>
 #include <filesystem>
@@ -142,9 +145,12 @@ void NoPenalty::InstallPauseRestart() {
 // patch package in Runtime and sets the patch level the partition detour
 // raises chunk0 to. The package holds every menu file NoPenalty changes:
 // restart.json (pause_restart) and dashboard.json
-// (freelancer_straight_to_safehouse, PrepareQuickStart). Every outcome is
+// (freelancer_straight_to_safehouse, PrepareQuickStart), and the Freelancer
+// text file (keep_on_abort_campaign, keep_tools_on_hardcore_toggle,
+// PrepareDialogText). Every outcome is
 // logged and shown in the window.
 void NoPenalty::InstallPauseRestartUnguarded() {
+    m_DialogText = {m_KeepOnAbort.load(), m_KeepToolsOnToggle.load()};
     const fs::path s_Runtime = RuntimeFolder();
 
     // An empty path would resolve against the working directory.
@@ -192,8 +198,8 @@ void NoPenalty::InstallPauseRestartUnguarded() {
             LogError("pause restart: could not remove {} ({}): {}", s_Own.string(), p_Why, s_RemoveError.message());
     };
 
-    if (!m_PauseRestart && !m_QuickStart) {
-        s_RemoveOwn("settings pause_restart and freelancer_straight_to_safehouse are false");
+    if (!m_PauseRestart && !m_QuickStart && !m_DialogText.Any()) {
+        s_RemoveOwn("every setting that changes a menu file is false");
         LogTo(np::LogTopic::Restart, "pause restart: off");
         SetPauseRestartStatus("");
         PrepareQuickStart(s_Runtime, {}, {}, {}); // only sets its status
@@ -201,11 +207,13 @@ void NoPenalty::InstallPauseRestartUnguarded() {
     }
 
     // One pass over the chunk0 patches: restart.json in every other one
-    // (pause_restart), dashboard.json in those below NoPenalty's
-    // (freelancer_straight_to_safehouse, for PrepareQuickStart).
+    // (pause_restart), dashboard.json and the text file in those below
+    // NoPenalty's (for PrepareQuickStart and PrepareDialogText).
     std::vector<np::PatchScan> s_Scans;
     std::vector<np::PatchScan> s_DashboardScans;
     std::vector<fs::path> s_DashboardPaths;
+    std::vector<np::PatchScan> s_TextScans;
+    std::vector<fs::path> s_TextPaths;
 
     for (const fs::directory_entry& s_Entry : fs::directory_iterator(s_Runtime, s_Error)) {
         const std::string s_Name = s_Entry.path().filename().string();
@@ -217,7 +225,9 @@ void NoPenalty::InstallPauseRestartUnguarded() {
         m_OtherChunk0Patches.push_back(*s_Number);
         const bool s_ScanDashboard = m_QuickStart && *s_Number < np::kPauseRestartPatch;
 
-        if (!m_PauseRestart && !s_ScanDashboard)
+        const bool s_ScanText = m_DialogText.Any() && *s_Number < np::kPauseRestartPatch;
+
+        if (!m_PauseRestart && !s_ScanDashboard && !s_ScanText)
             continue;
 
         std::ifstream s_In(s_Entry.path(), std::ios::binary);
@@ -241,7 +251,7 @@ void NoPenalty::InstallPauseRestartUnguarded() {
             s_Scans.push_back(std::move(s_Scan));
         }
 
-        if (s_ScanDashboard) {
+        const auto s_ScanFor = [&](uint64_t p_Hash) {
             np::PatchScan s_Scan;
             s_Scan.number = *s_Number;
 
@@ -249,14 +259,23 @@ void NoPenalty::InstallPauseRestartUnguarded() {
                 // The same file again, from the start.
                 s_In.clear();
                 s_In.seekg(0);
-                s_Scan.scan = pkg::ScanRpkg(s_In, true, np::kDashboardJsonHash);
+                s_Scan.scan = pkg::ScanRpkg(s_In, true, p_Hash);
             }
             else {
                 s_Scan.scan.error = "could not open it";
             }
 
-            s_DashboardScans.push_back(std::move(s_Scan));
+            return s_Scan;
+        };
+
+        if (s_ScanDashboard) {
+            s_DashboardScans.push_back(s_ScanFor(np::kDashboardJsonHash));
             s_DashboardPaths.push_back(s_Entry.path());
+        }
+
+        if (s_ScanText) {
+            s_TextScans.push_back(s_ScanFor(np::kDialogTextHash));
+            s_TextPaths.push_back(s_Entry.path());
         }
     }
 
@@ -292,6 +311,9 @@ void NoPenalty::InstallPauseRestartUnguarded() {
 
     const bool s_QuickStart = s_Files.size() > (s_Restart ? 1u : 0u);
 
+    if (std::optional<np::MenuFile> s_Text = PrepareDialogText(s_TextScans, s_TextPaths, s_Error))
+        s_Files.push_back(std::move(*s_Text));
+
     if (s_Files.empty()) {
         s_RemoveOwn("no menu file to change");
         return;
@@ -302,8 +324,10 @@ void NoPenalty::InstallPauseRestartUnguarded() {
 
     for (const np::MenuFile& s_File : s_Files)
         s_Contents += fmt::format("{}{} {:016X}, {} bytes", s_Contents.empty() ? "" : "; ",
-                                  s_File.hash == np::kRestartJsonHash ? "restart.json" : "dashboard.json", s_File.hash,
-                                  s_File.json.size());
+                                  s_File.hash == np::kRestartJsonHash     ? "restart.json"
+                                  : s_File.hash == np::kDashboardJsonHash ? "dashboard.json"
+                                                                          : "text file",
+                                  s_File.hash, s_File.data.size());
 
     // Never a 0-byte .rpkg: BuildPatchPackage is empty only for a bad resource type.
     if (s_Package.empty()) {
@@ -380,6 +404,55 @@ void NoPenalty::InstallPauseRestartUnguarded() {
     SetPauseRestartStatus(std::move(s_Status));
 }
 
+// Init, from InstallPauseRestartUnguarded. The Freelancer text file with the
+// safehouse's confirmations reworded, or empty when their settings are off or
+// the game's file is not as expected (the game's own messages stay). p_Scans
+// are the chunk0 patches' scans for it, read from p_Paths.
+std::optional<np::MenuFile> NoPenalty::PrepareDialogText(const std::vector<np::PatchScan>& p_Scans,
+                                                         const std::vector<fs::path>& p_Paths,
+                                                         const std::error_code& p_ListError) {
+    if (!m_DialogText.Any())
+        return std::nullopt;
+
+    const auto s_Skip = [](const std::string& p_Why) {
+        LogError("confirmation text: not changed: {}", p_Why);
+        return std::nullopt;
+    };
+
+    if (p_ListError)
+        return s_Skip("listing the Runtime folder failed: " + p_ListError.message());
+
+    const np::MenuSource s_Source = np::DecideMenuSource(p_Scans, np::kPauseRestartPatch, "the Freelancer text file");
+
+    if (!s_Source.ok)
+        return s_Skip(s_Source.reason);
+
+    const auto s_It = std::ranges::find(p_Scans, s_Source.patch, &np::PatchScan::number);
+    const fs::path& s_Path = p_Paths[static_cast<size_t>(s_It - p_Scans.begin())];
+    const std::string s_Name = s_Path.filename().string();
+    std::ifstream s_In(s_Path, std::ios::binary);
+
+    if (!s_In)
+        return s_Skip("could not open " + s_Name);
+
+    const pkg::ResourceRead s_Read = pkg::ReadRpkgResource(s_In, true, np::kDialogTextHash, np::kMaxDialogTextSize);
+
+    if (!s_Read.ok)
+        return s_Skip("reading the text file from " + s_Name + " failed: " + s_Read.error);
+
+    if (s_Read.type != "LOCR")
+        return s_Skip("the text file in " + s_Name + " is of type " + s_Read.type + ", not LOCR");
+
+    np::DialogTextPatch s_Patch = np::PatchDialogText(s_Read.data, m_DialogText);
+
+    if (!s_Patch.ok)
+        return s_Skip(s_Name + ": " + s_Patch.error);
+
+    LogTo(np::LogTopic::KeptItems, "confirmation text: {} message(s) replaced in the text file from {} ({} bytes)",
+          s_Patch.replaced, s_Name, s_Read.data.size());
+    return np::MenuFile {np::kDialogTextHash, std::move(s_Patch.data), "LOCR"};
+}
+
 // Runs for every partition (chunk) the game creates, before its packages are
 // mounted. Raises only chunk0's patch level, only when the mod's package was
 // installed and the level is lower; each partition is logged.
@@ -387,7 +460,7 @@ DEFINE_PLUGIN_DETOUR(NoPenalty, void*, IPackageManager_SPartitionInfo_SPartition
                      IPackageManager::SPartitionInfo* th, int32_t index, ZString partitionID,
                      IPackageManager::EPartitionType type, int32_t patchLevel) {
     // Off: inert (InstallPauseRestart only removed the mod's own package).
-    if (!m_PauseRestart && !m_QuickStart)
+    if (!m_PauseRestart && !m_QuickStart && !m_DialogText.Any())
         return HookResult<void*>(HookAction::Continue());
 
     int32_t s_Level = patchLevel;

@@ -2,6 +2,7 @@
 
 #include "BugReport.h"
 #include "DeathRestart.h"
+#include "DialogText.h"
 #include "ExitGuard.h"
 #include "PendingExit.h"
 #include "SafehouseArrival.h"
@@ -143,6 +144,10 @@ private:
     void LogRestartJsonResource(std::string_view p_Where);
     void LogDashboardJsonResource();
     void ScanHttpResponse(ZHttpResultDynamicObject* p_Result);
+    // The Freelancer text file with the safehouse's confirmations reworded (DialogText.h).
+    std::optional<np::MenuFile> PrepareDialogText(const std::vector<np::PatchScan>& p_Scans,
+                                                  const std::vector<std::filesystem::path>& p_Paths,
+                                                  const std::error_code& p_ListError);
     // Pause-menu Restart (PauseRestartGlue.cpp).
     void SetPauseRestartStatus(std::string p_Status);
     // Main menu Freelancer straight to the safehouse (QuickStartGlue.cpp).
@@ -431,6 +436,8 @@ private:
     // The menu package. Whether the first scene load's dashboard.json check ran (game thread), and the patch
     // level chunk0 is raised to (0: none), set in Init before the partition detour can run.
     bool m_QuickStartChecked = false;
+    // The settings the text file is changed for, as they were in Init (their messages change at the next game start).
+    np::DialogTextOptions m_DialogText;
     std::atomic<int> m_PatchLevelTarget = 0;
     // Set in Init, read by the partition detour: the other chunk0 patch packages' numbers, and whether
     // MaxPatchLevel is enabled in mods.ini.

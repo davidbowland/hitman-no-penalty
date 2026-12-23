@@ -20,6 +20,7 @@ inline constexpr uint64_t kMissionGeneratorBlueprint = 0x00A161A849D77960; // th
 inline constexpr uint64_t kMissionGeneratorTemplate = 0x004B822B303E85FC;  // the mild mission generator's TEMP
 inline constexpr uint64_t kRestartJsonHash = 0x0011D1E068124651;   // the pause menu's restart.json (PauseRestart.h)
 inline constexpr uint64_t kDashboardJsonHash = 0x00A645C38D15F54E; // the hub's dashboard.json (QuickStart.h)
+inline constexpr uint64_t kDialogTextHash = 0x00749106596AFD39;    // the Freelancer text file (LOCR; DialogText.h)
 
 // The penalty-free exit's blocks (ExitGuard.h, BlockPair), mission side.
 inline constexpr uint64_t kFailureGate = 0xf0ce376ff54b97a4;    // mission: SignalGate_Void (failure inputs), GateOut
