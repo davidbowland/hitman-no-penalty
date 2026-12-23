@@ -382,8 +382,10 @@ DEFINE_PLUGIN_DETOUR(NoPenalty, bool, ZEntitySceneContext_LoadScene, ZEntityScen
         if (s_LeftProtectedVisit && s_ProtectedVisitSaved)
             DeletePendingExit("the protected safehouse visit was left after a save in it");
 
-        if (!s_RestartReload)
+        if (!s_RestartReload) {
             m_Death.restartUnderWay = false;
+            m_Death.deathInSave.store(false);
+        }
 
         const std::optional<np::SceneTerritory> s_Territory =
             s_IsMission ? np::TerritoryFromScene(s_SceneView) : std::optional<np::SceneTerritory>();
@@ -548,12 +550,13 @@ DEFINE_PLUGIN_DETOUR(NoPenalty, void, ZEntitySceneContext_ClearScene, ZEntitySce
 
         // A death restart's clear: the death's CPD values are written back
         // below, before the scene goes (np::DeathCpdAtClear). After the death, the
-        // pause menu's Restart counts too, in case the mod's did not work.
+        // pause menu's Restart counts too, in case the mod's did not work. So does
+        // any restart of a later attempt, which loads the death's values from the save.
         np::DeathClearInputs s_Clear {
-            .enabled = m_AutoRestartDeath.load(),
-            .deathRestartRequested = m_Death.restartDone.load(),
+            .diedProtected = m_Death.isProtected.load(),
             .restartStarted = m_RestartSentAtMs.load() != 0 || s_RestartEvent,
             .haveKept = m_Death.haveKept,
+            .deathInSave = m_Death.deathInSave.load(),
         };
         const bool s_DeathCpdRestore = np::DeathCpdAtClear(s_Clear);
         // Any death restart's clear, whether or not values were kept: the restarted mission will load the
@@ -565,6 +568,7 @@ DEFINE_PLUGIN_DETOUR(NoPenalty, void, ZEntitySceneContext_ClearScene, ZEntitySce
         m_Death.restartUnderWay = s_DeathRestartClear;
 
         if (s_DeathRestartClear) {
+            m_Death.deathInSave.store(true);
             m_Death.staleFailBlocks.store(0);
             m_Death.staleFailWatch.Arm();
         }

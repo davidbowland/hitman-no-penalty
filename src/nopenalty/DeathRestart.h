@@ -122,18 +122,22 @@ enum class DeathCpdStep : uint8_t {
 };
 
 // What to do at eLoading_ScenePlaying. p_RestorePending is set at a death
-// restart's scene clear and survives a same-mission load (DeathRestartLoad). A
-// pending restore runs even if the setting was turned off since. A restarted
-// mission never replaces the kept values, since its own carry the death's.
-DeathCpdStep DeathCpdAtPlaying(bool p_Enabled, bool p_IsMission, bool p_RestorePending);
+// restart's scene clear and survives a same-mission load (DeathRestartLoad). The
+// values are kept whether or not the setting is on, since it can be turned on
+// before 47 dies. A restarted mission never replaces the kept values, since its
+// own carry the death's.
+DeathCpdStep DeathCpdAtPlaying(bool p_IsMission, bool p_RestorePending);
 
-// At a scene clear: whether it is a death restart's with values kept and the
-// setting on, so the values are written back now.
+// At a scene clear: whether it is a death restart's with values kept, so they
+// are written back now. Here and in the restart state, that is any restart of a
+// mission whose save may hold a death's values: the mod's own after the death,
+// and any later one (the pause menu's or the prestige restart), which loads them
+// from the save again.
 struct DeathClearInputs {
-    bool enabled = false;
-    bool deathRestartRequested = false;
+    bool diedProtected = false;  // 47 died in this scene with the save protected (DeathProtect::Protect)
     bool restartStarted = false; // RestartLevel was sent, or the game reported a restart
     bool haveKept = false;
+    bool deathInSave = false; // an earlier attempt at this mission ended in a death restart
 };
 
 bool DeathCpdAtClear(const DeathClearInputs& p_Inputs);

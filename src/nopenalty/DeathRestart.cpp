@@ -139,15 +139,15 @@ bool DeathCpdNeedsRestore(std::optional<int32_t> p_Kept, std::optional<int32_t> 
     return p_Kept && p_Now && *p_Kept != *p_Now;
 }
 
-DeathCpdStep DeathCpdAtPlaying(bool p_Enabled, bool p_IsMission, bool p_RestorePending) {
+DeathCpdStep DeathCpdAtPlaying(bool p_IsMission, bool p_RestorePending) {
     if (p_RestorePending)
         return p_IsMission ? DeathCpdStep::Restore : DeathCpdStep::Drop;
 
-    return p_Enabled && p_IsMission ? DeathCpdStep::Keep : DeathCpdStep::None;
+    return p_IsMission ? DeathCpdStep::Keep : DeathCpdStep::None;
 }
 
 bool DeathCpdAtClear(const DeathClearInputs& p_Inputs) {
-    return p_Inputs.enabled && p_Inputs.deathRestartRequested && p_Inputs.restartStarted && p_Inputs.haveKept;
+    return (p_Inputs.diedProtected || p_Inputs.deathInSave) && p_Inputs.restartStarted && p_Inputs.haveKept;
 }
 
 namespace {

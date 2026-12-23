@@ -39,6 +39,10 @@ struct DeathRestartState {
     std::array<std::optional<int32_t>, np::kDeathCpdCount> cpdKept {};
     bool haveKept = false;
     bool restorePending = false;
+    // The save may hold a death's values, so every restart of the mission writes the kept ones back. Set at a
+    // death restart's scene clear (game thread); reset when the mission is left (game thread) or a restarted
+    // attempt fails on its own (pin hooks, any thread).
+    std::atomic<bool> deathInSave = false;
     // Game thread. From a death restart's scene clear until the next scene reaches playing, the restart is
     // under way and restartScene is the dying mission's scene resource. A load of that same mission in between
     // is the restart's own (np::DecideDeathRestartLoad), not the mission being left.
