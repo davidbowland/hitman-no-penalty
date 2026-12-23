@@ -147,7 +147,7 @@ DeathCpdStep DeathCpdAtPlaying(bool p_Enabled, bool p_IsMission, bool p_RestoreP
 }
 
 bool DeathCpdAtClear(const DeathClearInputs& p_Inputs) {
-    return p_Inputs.enabled && p_Inputs.deathRestartRequested && p_Inputs.restartSent && p_Inputs.haveKept;
+    return p_Inputs.enabled && p_Inputs.deathRestartRequested && p_Inputs.restartStarted && p_Inputs.haveKept;
 }
 
 namespace {

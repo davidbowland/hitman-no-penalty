@@ -401,6 +401,9 @@ private:
     // Set with m_RestartRequested; while set, further requests are ignored. Cleared on scene load and clear,
     // when the restart could not be sent, and by the restart watchdog.
     std::atomic<bool> m_RestartPending = false;
+    // The game reported a restart (np::IsRestartEvent), the mod's or the pause menu's, and its scene clear has not
+    // come yet. Set by the event hook; reset on scene load and clear.
+    std::atomic<bool> m_RestartEventSeen = false;
     // steady_clock ms when RestartLevel was sent, 0 when none is outstanding. Cleared by the scene hooks on
     // scene load and clear, and by CheckRestartWatchdog on timeout.
     std::atomic<int64_t> m_RestartSentAtMs = 0;

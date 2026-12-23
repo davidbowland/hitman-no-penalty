@@ -179,7 +179,8 @@ const std::array<NoPenalty::NpSetting, 17> NoPenalty::kNpSettings {{
      true, true, 3, &NoPenalty::m_KeepToolsOnToggle},
     {"auto_restart_on_hardcore_prestige_fail", "Hardcore", "Restart when the prestige objective fails",
      "On hardcore, failing the prestige objective ends your campaign. With this on, the mission restarts instead, "
-     "so you can try again. Normal campaigns are not affected. Doesn't work in showdowns.",
+     "so you can try again. It does nothing once you have chosen Exit. Normal campaigns are not affected. Doesn't "
+     "work in showdowns.",
      true, true, 5, &NoPenalty::m_AutoRestartPrestige},
     {"auto_restart_on_death", "Mission", "Restart when 47 dies",
      "When 47 dies in a Freelancer mission, the mission restarts right away so you can try again, and you keep "

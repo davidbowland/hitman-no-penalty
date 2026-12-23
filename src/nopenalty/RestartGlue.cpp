@@ -228,9 +228,8 @@ void NoPenalty::CheckRestartWatchdog() {
 
     // Cleared first, so a throw while writing the line can't leave restarts blocked.
     m_RestartPending.store(false);
-    std::string s_Line =
-        fmt::format("restart: sent, but the mission did not reload within {} s; use the pause menu's Restart",
-                    kRestartWatchdogMs / 1000);
+    std::string s_Line = fmt::format("restart: sent, but the mission did not reload within {} s{}",
+                                     kRestartWatchdogMs / 1000, m_PauseRestart ? "; use the pause menu's Restart" : "");
     LogTo(np::LogTopic::Restart, "{}", s_Line);
     NoteRestart(std::move(s_Line));
 }

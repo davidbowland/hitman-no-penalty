@@ -468,6 +468,7 @@ DEFINE_PLUGIN_DETOUR(NoPenalty, bool, ZEntitySceneContext_LoadScene, ZEntityScen
         m_RestartRequested.store(false);
         m_RestartSentAtMs.store(0);
         m_RestartPending.store(false);
+        m_RestartEventSeen.store(false);
 
         const std::string s_Scene(s_SceneView);
 
@@ -539,12 +540,19 @@ DEFINE_PLUGIN_DETOUR(NoPenalty, void, ZEntitySceneContext_ClearScene, ZEntitySce
         const uint32_t s_DroppedIncrements = m_ExitGuard.TakeIncrements();
         m_IsFrontend.store(false);
         const bool s_CampaignName = m_Probe.sceneCampaignName.exchange(false);
+        const bool s_RestartEvent = m_RestartEventSeen.exchange(false);
+
+        // The mission replays, maybe with no scene load, so its ContractEnd no longer holds.
+        if (s_RestartEvent)
+            m_Probe.contractEndAtMs.store(0);
+
         // A death restart's clear: the death's CPD values are written back
-        // below, before the scene goes (np::DeathCpdAtClear).
+        // below, before the scene goes (np::DeathCpdAtClear). After the death, the
+        // pause menu's Restart counts too, in case the mod's did not work.
         np::DeathClearInputs s_Clear {
             .enabled = m_AutoRestartDeath.load(),
             .deathRestartRequested = m_Death.restartDone.load(),
-            .restartSent = m_RestartSentAtMs.load() != 0,
+            .restartStarted = m_RestartSentAtMs.load() != 0 || s_RestartEvent,
             .haveKept = m_Death.haveKept,
         };
         const bool s_DeathCpdRestore = np::DeathCpdAtClear(s_Clear);

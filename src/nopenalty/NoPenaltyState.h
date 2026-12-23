@@ -152,15 +152,15 @@ struct ProbeCounters {
     // A CampaignName event was sent in this scene; reset at scene load and clear.
     std::atomic<bool> sceneCampaignName = false;
 
-    // Mission end check (log only; reset at scene load): which of Freelancer's own exit chain ran before a
-    // mission's ContractEnd (a map variant's story exit ends the contract without it), and whether the end
-    // screen leads to a scene load (beats logged from the overlay draw, which also runs on menus).
+    // Mission end check (log only, except contractEndAtMs; reset at scene load): which of Freelancer's own exit
+    // chain ran before a mission's ContractEnd (a map variant's story exit ends the contract without it), and
+    // whether the end screen leads to a scene load (beats logged from the overlay draw, which also runs on menus).
     std::atomic<bool> sceneEvergreenExit = false;    // EvergreenExitTriggered sent
     std::atomic<bool> sceneMissionCompleted = false; // MissionCompleted_Event sent
     std::atomic<uint32_t> sceneCpdSets = 0;
     std::mutex exitGateMutex;
     std::string sceneExitGate; // the last exit_gate event's gate name and repository id
-    // A mission's ContractEnd, until the next scene load (0: none); no restart is requested after it.
+    // A mission's ContractEnd, until the next scene load or restart (0: none); no restart is requested after it.
     std::atomic<int64_t> contractEndAtMs = 0;
     std::atomic<uint64_t> contractEndActions = 0; // menu actions of the scene at the ContractEnd
     std::atomic<int> endScreenBeats = 0;
@@ -176,7 +176,8 @@ struct KeepPlayableState {
     std::atomic<bool> missionEndedBlocked = false;
 };
 
-// What is tracked of the last armed exit, past the guard itself.
+// What is tracked of the player's exit, past the guard itself: the pause menu's Exit being chosen, and the last
+// armed exit.
 struct ExitTracking {
     // The player chose the pause menu's Exit (np::IsPauseExitSignal), whether or not auto_arm_exit is on; a
     // prestige failure then requests no restart. Reset at scene load and clear.

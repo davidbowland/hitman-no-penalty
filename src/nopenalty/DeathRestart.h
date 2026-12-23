@@ -132,7 +132,7 @@ DeathCpdStep DeathCpdAtPlaying(bool p_Enabled, bool p_IsMission, bool p_RestoreP
 struct DeathClearInputs {
     bool enabled = false;
     bool deathRestartRequested = false;
-    bool restartSent = false;
+    bool restartStarted = false; // RestartLevel was sent, or the game reported a restart
     bool haveKept = false;
 };
 

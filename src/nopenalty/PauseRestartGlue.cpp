@@ -13,11 +13,13 @@ void NoPenalty::SetPauseRestartStatus(std::string p_Status) {
     UpdateSnapshot([&](OverlaySnapshot& p_Snapshot) { p_Snapshot.pauseRestart = std::move(p_Status); });
 }
 
-// Event hook. A restart's ContractFailed "OnRestartLevel" starts a log-only
-// watch of the events up to the next ContractStart, naming penalty-looking ones
+// Event hook. A restart's ContractFailed "OnRestartLevel" marks the next scene
+// clear as a restart's (m_RestartEventSeen) and starts a log-only watch of the
+// events up to the next ContractStart, naming penalty-looking ones
 // (np::IsPenaltyLookingEvent). Covers the mod's restarts and the pause menu's.
 void NoPenalty::TrackRestartEvent(std::string_view p_Name, std::string_view p_Json) {
     if (np::IsRestartEvent(p_Name, p_Json)) {
+        m_RestartEventSeen.store(true);
         const bool s_Ours = m_RestartSentAtMs.load() != 0;
         OverlaySnapshot s_Snapshot;
         {
