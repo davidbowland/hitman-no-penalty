@@ -3,6 +3,7 @@
 
 #include "NoPenaltyInternal.h"
 #include "ModLog.h"
+#include "NoticeStrip.h"
 #include "NpLogTopics.h"
 #include "OverlayCallout.h"
 #include "WrappedText.h"
@@ -30,18 +31,11 @@ using np::kGreenColor;
 
 namespace {
 
-// The on-screen notices (DrawNoticeCard): a dark card on the right of the screen with a colored bar down its
-// left edge, a title in that color and a line of text.
-constexpr ImU32 kCardBackground = IM_COL32(20, 22, 27, 230);
-constexpr ImU32 kCardText = IM_COL32(236, 236, 236, 255);
-constexpr ImU32 kAmber = IM_COL32(255, 191, 51, 255);
-constexpr ImU32 kGreen = IM_COL32(92, 214, 122, 255);
-// Sizes against the UI font, and the card's place as parts of the screen.
-constexpr float kCardTitleScale = 1.4f;
-constexpr float kCardBodyScale = 1.2f;
-constexpr float kCardWidth = 0.22f;
-constexpr float kCardRight = 0.0235f;
-constexpr float kCardTop = 0.31f;
+// The on-screen notices (DrawNoticeStrip).
+constexpr ImU32 kStripBackground = IM_COL32(14, 18, 25, 237);
+constexpr ImU32 kStripWhite = IM_COL32(255, 255, 255, 255);
+constexpr ImU32 kStripIcon = IM_COL32(17, 17, 17, 255);
+constexpr ImU32 kStripBody = IM_COL32(236, 236, 236, 255);
 
 constexpr const char* kShowdownTitle = "Showdown";
 constexpr const char* kShowdownBody =
@@ -55,54 +49,47 @@ const std::string kNoStatus;
 // The mark beside a saved setting that takes effect at the next game start.
 constexpr ImVec4 kPendingColor = kAmberColor;
 
-// A notice card on the right of the screen, drawn over everything (no window, so nothing to click). The icon
-// sits beside the title's first line; the title and text wrap to the card at spaces. An empty body draws a
-// title-only card.
-void DrawNoticeCard(ImU32 p_Tone, const char* p_Icon, std::string_view p_Title, std::string_view p_Body) {
+// A notice on the right edge of the screen, drawn over everything (no window, so nothing to click): a dark strip with
+// the icon in a white tile, the title over the body, both wrapped at spaces, and a barcode cut to p_Remaining, the
+// part of the notice's time left (np::ScreenNotice::Remaining).
+void DrawNoticeStrip(const char* p_Icon, std::string_view p_Title, std::string_view p_Body, float p_Remaining) {
     ImFont* s_Font = ImGui::GetFont();
     const float s_Base = ImGui::GetFontSize();
-    const float s_TitleSize = std::round(s_Base * kCardTitleScale);
-    const float s_BodySize = std::round(s_Base * kCardBodyScale);
     const ImGuiViewport* s_Viewport = ImGui::GetMainViewport();
-    const float s_Margin = std::round(s_Viewport->Size.x * kCardRight);
-    const float s_Width = std::round(
-        std::min(std::max(s_Viewport->Size.x * kCardWidth, s_Base * 20.0f), s_Viewport->Size.x - 2.0f * s_Margin));
-    const float s_PadX = std::round(s_TitleSize * 0.65f);
-    const float s_PadY = std::round(s_TitleSize * 0.5f);
-    const float s_Bar = std::max(3.0f, std::round(s_TitleSize * 0.2f));
-    const float s_Gap = std::round(s_TitleSize * 0.3f);
-    const float s_IconWidth = s_Font->CalcTextSizeA(s_TitleSize, FLT_MAX, 0.0f, p_Icon).x;
-    const float s_TextWidth = std::max(s_Width - s_Bar - 2.0f * s_PadX, 1.0f);
-    const float s_TitleWidth = std::max(s_TextWidth - s_IconWidth - s_Gap, 1.0f);
+    const np::NoticeStripLayout s_Strip =
+        np::LayoutNoticeStrip(s_Viewport->Pos.x, s_Viewport->Pos.y, s_Viewport->Size.x, s_Viewport->Size.y, s_Base);
     // Broken at spaces only (np::WrapLinesForFont): AddText's own wrap width can split a word.
-    const std::vector<std::string_view> s_TitleLines = np::WrapLinesForFont(s_Font, s_TitleSize, p_Title, s_TitleWidth);
-    std::vector<std::string_view> s_BodyLines;
-
-    if (!p_Body.empty())
-        s_BodyLines = np::WrapLinesForFont(s_Font, s_BodySize, p_Body, s_TextWidth);
-
-    const float s_TitleHeight = s_TitleSize * static_cast<float>(s_TitleLines.size());
-    const float s_BodyHeight = s_BodySize * static_cast<float>(s_BodyLines.size());
-    const float s_Between = s_BodyLines.empty() ? 0.0f : std::round(s_BodySize * 0.3f);
-
-    const ImVec2 s_Min(std::round(s_Viewport->Pos.x + s_Viewport->Size.x - s_Margin - s_Width),
-                       std::round(s_Viewport->Pos.y + s_Viewport->Size.y * kCardTop));
-    const ImVec2 s_Max(s_Min.x + s_Width,
-                       std::round(s_Min.y + 2.0f * s_PadY + s_TitleHeight + s_Between + s_BodyHeight));
-    const float s_Rounding = std::round(s_Base * 0.2f);
+    const std::vector<std::string_view> s_Title =
+        np::WrapLinesForFont(s_Font, s_Strip.titleSize, p_Title, s_Strip.textWidth);
+    const std::vector<std::string_view> s_Body =
+        np::WrapLinesForFont(s_Font, s_Strip.bodySize, p_Body, s_Strip.textWidth);
     ImDrawList* s_DrawList = ImGui::GetForegroundDrawList();
 
-    s_DrawList->AddRectFilled(s_Min, s_Max, kCardBackground, s_Rounding);
-    s_DrawList->AddRectFilled(s_Min, ImVec2(s_Min.x + s_Bar, s_Max.y), p_Tone, s_Rounding,
-                              ImDrawFlags_RoundCornersLeft);
+    s_DrawList->AddRectFilled(
+        ImVec2(s_Strip.x, s_Strip.y),
+        ImVec2(s_Strip.x + s_Strip.width, np::NoticeStripBottom(s_Strip, s_Title.size(), s_Body.size())),
+        kStripBackground);
+    s_DrawList->AddRectFilled(ImVec2(s_Strip.tileX, s_Strip.tileY),
+                              ImVec2(s_Strip.tileX + s_Strip.tileSize, s_Strip.tileY + s_Strip.tileSize), kStripWhite);
 
-    const float s_TextX = s_Min.x + s_Bar + s_PadX;
-    const float s_TitleY = s_Min.y + s_PadY;
-    s_DrawList->AddText(s_Font, s_TitleSize, ImVec2(s_TextX, s_TitleY), p_Tone, p_Icon);
-    np::AddTextLines(s_DrawList, s_Font, s_TitleSize, ImVec2(s_TextX + s_IconWidth + s_Gap, s_TitleY), p_Tone,
-                     s_TitleLines);
-    np::AddTextLines(s_DrawList, s_Font, s_BodySize, ImVec2(s_TextX, s_TitleY + s_TitleHeight + s_Between), kCardText,
-                     s_BodyLines);
+    const ImVec2 s_Icon = s_Font->CalcTextSizeA(s_Strip.iconSize, FLT_MAX, 0.0f, p_Icon);
+    s_DrawList->AddText(s_Font, s_Strip.iconSize,
+                        ImVec2(std::round(s_Strip.tileX + (s_Strip.tileSize - s_Icon.x) * 0.5f),
+                               std::round(s_Strip.tileY + (s_Strip.tileSize - s_Icon.y) * 0.5f)),
+                        kStripIcon, p_Icon);
+
+    np::AddTextLines(s_DrawList, s_Font, s_Strip.titleSize, ImVec2(s_Strip.textX, s_Strip.textY), kStripWhite, s_Title);
+    np::AddTextLines(s_DrawList, s_Font, s_Strip.bodySize,
+                     ImVec2(s_Strip.textX,
+                            s_Strip.textY + s_Strip.titleSize * static_cast<float>(s_Title.size()) + s_Strip.titleGap),
+                     kStripBody, s_Body);
+
+    const float s_BarcodeY = np::NoticeBarcodeY(s_Strip, s_Title.size(), s_Body.size());
+
+    for (const np::BarcodeBar& s_Bar : np::BarcodeBars(s_Strip.textWidth, std::round(s_Base / 12.0f), p_Remaining))
+        s_DrawList->AddRectFilled(ImVec2(s_Strip.textX + s_Bar.x, s_BarcodeY),
+                                  ImVec2(s_Strip.textX + s_Bar.x + s_Bar.width, s_BarcodeY + s_Strip.barcodeHeight),
+                                  kStripWhite);
 }
 
 std::string Megabytes(uint64_t p_Bytes) {
@@ -236,8 +223,7 @@ void NoPenalty::OnDrawUI(bool p_HasFocus) {
     CheckExitGuardTimers();
     CheckEndScreen();
     CheckUpdateNotice();
-    DrawShowdownNotice();
-    DrawUpdateNotice();
+    DrawNotices();
 
     if (!p_HasFocus || !m_ShowWindow)
         return;
@@ -281,15 +267,37 @@ void NoPenalty::OnDrawUI(bool p_HasFocus) {
     m_Window.End();
 }
 
-// Drawn whether or not the window is open.
-void NoPenalty::DrawShowdownNotice() {
+// Drawn whether or not the window is open. They share one place, so only the first that shows is drawn; a notice's time
+// starts when it is first drawn, so one posted meanwhile waits for its turn.
+void NoPenalty::DrawNotices() {
+    if (!DrawRestartNotice() && !DrawShowdownNotice())
+        DrawUpdateNotice();
+}
+
+bool NoPenalty::DrawRestartNotice() {
+    const double s_Now = ImGui::GetTime();
+
+    if (!m_RestartNotice.Visible(s_Now))
+        return false;
+
+    DrawNoticeStrip(ICON_MD_REPLAY, np::RestartNoticeTitle(m_RestartCause.load()), np::kRestartNoticeBody,
+                    m_RestartNotice.Remaining(s_Now));
+    return true;
+}
+
+bool NoPenalty::DrawShowdownNotice() {
     if (!m_ShowdownReminder.load()) {
         m_ShowdownNotice.Hide();
-        return;
+        return false;
     }
 
-    if (m_ShowdownNotice.Visible(ImGui::GetTime()))
-        DrawNoticeCard(kAmber, ICON_MD_WARNING, kShowdownTitle, kShowdownBody);
+    const double s_Now = ImGui::GetTime();
+
+    if (!m_ShowdownNotice.Visible(s_Now))
+        return false;
+
+    DrawNoticeStrip(ICON_MD_WARNING, kShowdownTitle, kShowdownBody, m_ShowdownNotice.Remaining(s_Now));
+    return true;
 }
 
 // The notice for the first safehouse visit of the session, picked once the updater has settled.
@@ -334,31 +342,36 @@ void NoPenalty::CheckUpdateNotice() {
         m_UpdateNoticeVersion);
 }
 
-void NoPenalty::DrawUpdateNotice() {
-    if (!m_UpdateNotice.Visible(ImGui::GetTime()))
-        return;
+bool NoPenalty::DrawUpdateNotice() {
+    const double s_Now = ImGui::GetTime();
 
+    if (!m_UpdateNotice.Visible(s_Now))
+        return false;
+
+    const float s_Remaining = m_UpdateNotice.Remaining(s_Now);
     const std::string& s_Version = m_UpdateNoticeVersion;
 
     switch (m_UpdateNoticeKind) {
         case np::UpdateNotice::Available:
-            DrawNoticeCard(kAmber, ICON_MD_SYSTEM_UPDATE, fmt::format("NoPenalty {} is available", s_Version),
-                           "Press ~ and open NoPenalty to update.");
+            DrawNoticeStrip(ICON_MD_SYSTEM_UPDATE, fmt::format("NoPenalty {} is available", s_Version),
+                            "Press ~ and open NoPenalty to update.", s_Remaining);
             break;
         case np::UpdateNotice::Installed:
-            DrawNoticeCard(kGreen, ICON_MD_RESTART_ALT, fmt::format("NoPenalty {} has been installed", s_Version),
-                           "Restart the game to start using it.");
+            DrawNoticeStrip(ICON_MD_RESTART_ALT, fmt::format("NoPenalty {} has been installed", s_Version),
+                            "Restart the game to start using it.", s_Remaining);
             break;
         case np::UpdateNotice::Updated:
-            DrawNoticeCard(kGreen, ICON_MD_CHECK_CIRCLE, fmt::format("NoPenalty updated to {}", s_Version),
-                           "Press ~ and open NoPenalty to see what's new.");
+            DrawNoticeStrip(ICON_MD_CHECK_CIRCLE, fmt::format("NoPenalty updated to {}", s_Version),
+                            "Press ~ and open NoPenalty to see what's new.", s_Remaining);
             break;
         case np::UpdateNotice::Attention:
-            DrawNoticeCard(kAmber, ICON_MD_WARNING, "NoPenalty update needs your attention",
-                           "Press ~ and open NoPenalty.");
+            DrawNoticeStrip(ICON_MD_WARNING, "NoPenalty update needs your attention", "Press ~ and open NoPenalty.",
+                            s_Remaining);
             break;
         case np::UpdateNotice::None: break;
     }
+
+    return true;
 }
 
 // The box at the top of the window while there is an update to offer, under way, done or failed.

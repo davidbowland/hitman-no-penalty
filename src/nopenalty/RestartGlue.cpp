@@ -107,6 +107,7 @@ void NoPenalty::OnPrestigeSignal(bool p_Output, uint64_t p_EntityId, uint32_t p_
         return;
     }
 
+    m_RestartCause.store(np::RestartCause::Prestige);
     m_RestartRequested.store(true);
     std::string s_Line = fmt::format("prestige restart: the prestige objective failed on hardcore ({:016x} {}) in {}; "
                                      "restart requested",
@@ -197,6 +198,7 @@ void NoPenalty::SendRestartLevel() {
     // Armed before the lines below, so a throw while writing them can't leave
     // the restart pending with no watchdog to clear it.
     m_RestartSentAtMs.store(std::max<int64_t>(SteadyNowMs(), 1));
+    m_RestartNotice.Post();
 
     // A fault is inside the game's handlers, after the signal went out: the
     // restart may have half-started, so the watchdog covers it as a sent one.
