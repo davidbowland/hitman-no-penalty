@@ -27,7 +27,8 @@ constexpr std::optional<std::string_view> ExitPromptText(uint32_t p_TextId, std:
 
     if (p_TextId == kExitPromptId && p_Original.starts_with("Are you sure you want to abort the mission?")) {
         if (p_Showdown)
-            return "Are you sure you want to exit the mission? This is a showdown, so exiting will end your campaign.";
+            return "This is a showdown. If you exit the mission now, your campaign will be over. Are you sure you want "
+                   "to exit?";
 
         if (s_Alerted)
             return "Are you sure you want to exit the mission? You will keep your merces and gear, but exiting an "
@@ -38,7 +39,8 @@ constexpr std::optional<std::string_view> ExitPromptText(uint32_t p_TextId, std:
 
     if (p_TextId == kQuitPromptId && p_Original.starts_with("WARNING: If you quit now, you will fail the mission.")) {
         if (p_Showdown)
-            return "Are you sure you want to quit the game? This is a showdown, so quitting will end your campaign.";
+            return "This is a showdown. If you quit the game now, your campaign will be over. Are you sure you want to "
+                   "quit?";
 
         if (s_Alerted)
             return "Are you sure you want to quit the game? You will keep your merces and gear, but quitting an "

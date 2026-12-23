@@ -40,11 +40,12 @@ TEST_CASE("exit prompt: only an alerted mission mentions the campaign risk") {
     }
 }
 
-TEST_CASE("exit prompt: a showdown never promises that anything is kept") {
+TEST_CASE("exit prompt: a showdown leads with the warning and never promises that anything is kept") {
     for (const uint32_t s_Id : {np::kExitPromptId, np::kQuitPromptId}) {
         for (const auto s_Alerted : {np::AlertedAtStart::No, np::AlertedAtStart::Yes, np::AlertedAtStart::Unknown}) {
             const std::string s_Text = Prompt(s_Id, true, s_Alerted);
-            CHECK(Has(s_Text, "will end your campaign"));
+            CHECK(s_Text.starts_with("This is a showdown."));
+            CHECK(Has(s_Text, "your campaign will be over"));
             CHECK_FALSE(Has(s_Text, "keep"));
         }
     }

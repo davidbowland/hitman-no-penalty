@@ -72,7 +72,15 @@ constexpr np::DialogTextOptions kBoth {true, true};
 
 TEST_CASE("dialog text: the cipher matches the game's") {
     // "Are you " as the game's text file stores it.
-    CHECK(np::EncryptGameText("Are you ") == std::string("\x8D" "\xD1" "\x34" "\x93" "\x31" "\x1E" "\xB8" "\xBE", 8));
+    CHECK(np::EncryptGameText("Are you ") == std::string("\x8D"
+                                                         "\xD1"
+                                                         "\x34"
+                                                         "\x93"
+                                                         "\x31"
+                                                         "\x1E"
+                                                         "\xB8"
+                                                         "\xBE",
+                                                         8));
     CHECK(np::DecryptGameText(np::EncryptGameText("Yes")) == "Yes");
     CHECK(np::EncryptGameText("12345678").size() == 8);
     CHECK(np::EncryptGameText("123456789").size() == 16);
@@ -135,8 +143,8 @@ TEST_CASE("dialog text: the mod recognizes its own package, and not one with the
         return np::MenuPackage(std::vector<np::MenuFile> {{np::kDialogTextHash, p_Data, "LOCR"}});
     };
 
-    for (const np::DialogTextOptions s_Options : {kBoth, np::DialogTextOptions {true, false},
-                                                  np::DialogTextOptions {false, true}}) {
+    for (const np::DialogTextOptions s_Options :
+         {kBoth, np::DialogTextOptions {true, false}, np::DialogTextOptions {false, true}}) {
         const np::DialogTextPatch s_Patch = np::PatchDialogText(s_Game, s_Options);
         CHECK(np::IsPatchedDialogText(s_Patch.data));
         CHECK(np::IsOwnMenuRpkg(s_Package(s_Patch.data)));
