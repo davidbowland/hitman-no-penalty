@@ -307,7 +307,10 @@ private:
     void DrawReportRanges(const std::optional<np::ReportLogSummary>& p_Summary, bool p_ScanFailed, bool p_Busy);
     void DrawReportResult(const np::ReportState& p_State);
 
+    // Registered for play mode: does not run while the game is paused.
     void OnFrameUpdate(const SGameUpdateEvent& p_UpdateEvent);
+    // Registered for every update, paused or not: sends a requested restart and runs the restart watchdog.
+    void OnRestartUpdate(const SGameUpdateEvent& p_UpdateEvent);
     void SendRestartLevel();
     ZEntityRef GetLevelControlEntity(std::string* p_Reason);
     void FailRestart(const std::string& p_Reason);
@@ -354,7 +357,7 @@ private:
     npglue::ExitTracking m_Exit;
 
     // State shared by more than one feature.
-    bool m_FrameUpdateRegistered = false;
+    bool m_FrameUpdateRegistered = false; // OnFrameUpdate and OnRestartUpdate
 
     // The settings' values, stored in Init before the hooks that read them are added. The Settings section
     // updates the live ones (render thread); the others take effect at the next game start.
@@ -391,11 +394,16 @@ private:
     // The entity RestartLevel is sent to, created on first use (GetLevelControlEntity). Game thread; reset on
     // scene load and clear.
     ZEntityRef m_LevelControlEntity;
-    // Set by the prestige and death restarts, run on the next frame update.
+    // Set by the prestige and death restarts, sent by the next OnRestartUpdate.
     std::atomic<bool> m_RestartRequested = false;
+    // steady_clock ms when OnFrameUpdate last ran, 0 before its first run; for SendRestartLevel's log line.
+    std::atomic<int64_t> m_LastPlayUpdateMs = 0;
     // Set with m_RestartRequested; while set, further requests are ignored. Cleared on scene load and clear,
     // when the restart could not be sent, and by the restart watchdog.
     std::atomic<bool> m_RestartPending = false;
+    // The game reported a restart (np::IsRestartEvent), the mod's or the pause menu's, and its scene clear has not
+    // come yet. Set by the event hook; reset on scene load and clear.
+    std::atomic<bool> m_RestartEventSeen = false;
     // steady_clock ms when RestartLevel was sent, 0 when none is outstanding. Cleared by the scene hooks on
     // scene load and clear, and by CheckRestartWatchdog on timeout.
     std::atomic<int64_t> m_RestartSentAtMs = 0;

@@ -135,9 +135,13 @@ bool NoPenalty::OnPin(bool p_Output, const ZEntityRef& p_Entity, uint32_t p_PinI
     }
 
     // Before the signal runs (this hook precedes the original), so the failure
-    // chain it starts sees the guard armed.
-    if (p_Output && m_AutoArmExit && np::IsPauseExitSignal(s_Entity.id, p_PinId))
-        AutoArmOnPauseExit(s_Entity.id, p_PinId);
+    // chain it starts sees the exit chosen and the guard armed.
+    if (p_Output && np::IsPauseExitSignal(s_Entity.id, p_PinId)) {
+        m_Exit.pauseExitChosen.store(true);
+
+        if (m_AutoArmExit)
+            AutoArmOnPauseExit(s_Entity.id, p_PinId);
+    }
 
     // 47's death (setting auto_restart_on_death): its first pin arms the
     // guard for a restart before the failure chain it starts runs. Only the

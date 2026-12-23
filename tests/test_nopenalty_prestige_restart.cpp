@@ -18,11 +18,11 @@ const uint32_t kOnTrue = Crc("OnTrue");
 const uint32_t kOnFalse = Crc("OnFalse");
 const uint32_t kEventReceived = Crc("EventReceived");
 
-// Setting on, loaded mission, hardcore on, first signal of the scene.
+// Setting on, loaded mission, hardcore on, first signal of the scene, no exit chosen, mission not ended.
 np::PrestigeRestartDecision Decide(uint32_t p_Pin, std::optional<bool> p_Bool, bool p_Enabled = true,
                                    bool p_Loaded = true, std::optional<bool> p_Hardcore = true, bool p_Already = false,
-                                   uint64_t p_Id = np::kPrestigeObjFailed) {
-    return np::DecidePrestigeRestart(p_Enabled, p_Loaded, p_Hardcore, p_Already, p_Id, p_Pin, p_Bool);
+                                   uint64_t p_Id = np::kPrestigeObjFailed, bool p_Exit = false, bool p_Ended = false) {
+    return np::DecidePrestigeRestart(p_Enabled, p_Loaded, p_Hardcore, p_Already, p_Exit, p_Ended, p_Id, p_Pin, p_Bool);
 }
 
 } // namespace
@@ -64,6 +64,13 @@ TEST_CASE("prestige restart: restarts only a loaded hardcore mission's first fai
         CHECK(Decide(kEventReceived, true, true, true, true, true) == np::PrestigeRestartDecision::AlreadyDone);
     }
 
+    SUBCASE("the player is exiting, or the mission is over: nothing") {
+        CHECK(Decide(kOnTrue, std::nullopt, true, true, true, false, np::kPrestigeObjFailed, true) ==
+              np::PrestigeRestartDecision::ExitChosen);
+        CHECK(Decide(kEventReceived, true, true, true, true, false, np::kPrestigeObjFailed, false, true) ==
+              np::PrestigeRestartDecision::MissionOver);
+    }
+
     SUBCASE("setting off: nothing") {
         CHECK(Decide(kOnTrue, std::nullopt, false) == np::PrestigeRestartDecision::Ignore);
         CHECK(Decide(kEventReceived, true, false) == np::PrestigeRestartDecision::Ignore);
@@ -79,5 +86,7 @@ TEST_CASE("prestige restart: restarts only a loaded hardcore mission's first fai
         CHECK(np::PrestigeRestartWhyNot(np::PrestigeRestartDecision::Ignore).empty());
         CHECK_FALSE(np::PrestigeRestartWhyNot(np::PrestigeRestartDecision::NotHardcore).empty());
         CHECK_FALSE(np::PrestigeRestartWhyNot(np::PrestigeRestartDecision::AlreadyDone).empty());
+        CHECK_FALSE(np::PrestigeRestartWhyNot(np::PrestigeRestartDecision::ExitChosen).empty());
+        CHECK_FALSE(np::PrestigeRestartWhyNot(np::PrestigeRestartDecision::MissionOver).empty());
     }
 }

@@ -65,7 +65,7 @@ void NoPenalty::TrackPrestigePin(bool p_Output, uint64_t p_EntityId, uint32_t p_
 }
 
 // The prestige objective's failure on hardcore requests a restart for the next
-// frame update (np::DecidePrestigeRestart). The exit guard is not armed: the
+// restart update (np::DecidePrestigeRestart). The exit guard is not armed: the
 // restart already drops the unsaved failure, and a block would write a
 // pending-exit file that later counts a failure that never happened. Pin hook,
 // any thread; rare, so it may lock and log.
@@ -75,9 +75,9 @@ void NoPenalty::OnPrestigeSignal(bool p_Output, uint64_t p_EntityId, uint32_t p_
 
     const LoadedScene s_Loaded = LoadedMission();
     const std::string& s_Scene = s_Loaded.scene;
-    const np::PrestigeRestartDecision s_Decision =
-        np::DecidePrestigeRestart(m_AutoRestartPrestige, s_Loaded.inLoadedMission, m_Hardcore.load(),
-                                  m_PrestigeRestartDone.load(), p_EntityId, p_PinId, p_Bool);
+    const np::PrestigeRestartDecision s_Decision = np::DecidePrestigeRestart(
+        m_AutoRestartPrestige, s_Loaded.inLoadedMission, m_Hardcore.load(), m_PrestigeRestartDone.load(),
+        m_Exit.pauseExitChosen.load(), m_Probe.contractEndAtMs.load() != 0, p_EntityId, p_PinId, p_Bool);
 
     if (s_Decision == np::PrestigeRestartDecision::Ignore)
         return;
@@ -109,7 +109,7 @@ void NoPenalty::OnPrestigeSignal(bool p_Output, uint64_t p_EntityId, uint32_t p_
 
     m_RestartRequested.store(true);
     std::string s_Line = fmt::format("prestige restart: the prestige objective failed on hardcore ({:016x} {}) in {}; "
-                                     "restarting at the next frame update",
+                                     "restart requested",
                                      p_EntityId, PinLabel(p_PinId), s_Scene);
     LogTo(np::LogTopic::Restart, "{}", s_Line);
     NoteRestart(std::move(s_Line));
@@ -148,8 +148,8 @@ void NoPenalty::ReadHardcoreAtPlaying() {
           np::HardcoreText(m_Hardcore.load()));
 }
 
-// Game thread, frame update: signals RestartLevel on the level-control entity,
-// as the game's own restart does.
+// Game thread, OnRestartUpdate, so also while paused: signals RestartLevel on
+// the level-control entity.
 void NoPenalty::SendRestartLevel() {
     OverlaySnapshot s_Snapshot;
     {
@@ -181,7 +181,12 @@ void NoPenalty::SendRestartLevel() {
         ~SendingRestart() { t_SendingRestart = false; }
     };
 
-    LogTo(np::LogTopic::Restart, "restart: sending RestartLevel to the level-control entity in {}", s_Snapshot.scene);
+    // Much longer than a frame: play-mode updates were stopped, as when paused.
+    const int64_t s_LastPlay = m_LastPlayUpdateMs.load();
+    LogTo(np::LogTopic::Restart,
+          "restart: sending RestartLevel to the level-control entity in {}; last play-mode update: {}",
+          s_Snapshot.scene,
+          s_LastPlay == 0 ? std::string("none yet") : fmt::format("{} ms ago", SteadyNowMs() - s_LastPlay));
     DWORD s_Fault = 0;
     {
         const SendingRestart s_Tag;
@@ -209,7 +214,7 @@ void NoPenalty::SendRestartLevel() {
     }
 }
 
-// Frame update and overlay draw (the frame update does not run while paused).
+// OnRestartUpdate and overlay draw, so it also runs while paused.
 // Allows a new restart once kRestartWatchdogMs pass after RestartLevel with no
 // scene clear or load.
 void NoPenalty::CheckRestartWatchdog() {
@@ -223,8 +228,8 @@ void NoPenalty::CheckRestartWatchdog() {
 
     // Cleared first, so a throw while writing the line can't leave restarts blocked.
     m_RestartPending.store(false);
-    std::string s_Line = fmt::format("restart: sent but no reload seen within {} s; a new restart can be requested",
-                                     kRestartWatchdogMs / 1000);
+    std::string s_Line = fmt::format("restart: sent, but the mission did not reload within {} s{}",
+                                     kRestartWatchdogMs / 1000, m_PauseRestart ? "; use the pause menu's Restart" : "");
     LogTo(np::LogTopic::Restart, "{}", s_Line);
     NoteRestart(std::move(s_Line));
 }
