@@ -298,6 +298,7 @@ public:
     // Whether the loaded mission's territory was alerted when it began; the
     // next first block records it with the pending un-alert.
     void SetMissionAlertedAtStart(AlertedAtStart p_Value);
+    AlertedAtStart MissionAlertedAtStart() const;
 
     // The pending (or last taken) un-alert's alerted-at-start.
     AlertedAtStart UnalertAlertedAtStart() const;

@@ -49,7 +49,8 @@ class ZUIText;
 
 // The plugin. Each feature sits behind a [settings] key (kNpSettings):
 // - auto_arm_exit: the pause menu's Exit arms np::ExitGuard, which blocks the mission's penalties through its
-//   teardown and protects the next safehouse visit, surviving a game restart through np::PendingExit.
+//   teardown and protects the next safehouse visit, surviving a game restart through np::PendingExit. The
+//   pause menu's exit confirmations say so (ExitPrompt.h).
 // - auto_restart_on_death, auto_restart_on_hardcore_prestige_fail: restart the mission instead of failing it
 //   (DeathRestart.h, PrestigeRestart.h), with a notice that says why (RestartNotice.h).
 // - keep_tools_on_hardcore_toggle, keep_on_abort_campaign: np::HardcoreToggleGuard.
@@ -102,7 +103,6 @@ private:
                           IPackageManager::SPartitionInfo* th, int32_t index, ZString partitionID,
                           IPackageManager::EPartitionType type, int32_t patchLevel);
     DECLARE_PLUGIN_DETOUR(NoPenalty, void, ZHttpResultDynamicObject_OnBufferReady, ZHttpResultDynamicObject* th);
-    // Temporary test build only (TextProbe.cpp).
     DECLARE_PLUGIN_DETOUR(NoPenalty, bool, ZUIText_TryGetTextFromNameHash, ZUIText* th, int32 nNameHash,
                           ZString& sResult, int32_t& outMarkupResult);
 

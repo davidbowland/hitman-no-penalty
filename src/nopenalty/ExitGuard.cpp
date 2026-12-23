@@ -309,6 +309,11 @@ void ExitGuard::SetMissionAlertedAtStart(AlertedAtStart p_Value) {
     m_MissionAlertedAtStart = p_Value;
 }
 
+AlertedAtStart ExitGuard::MissionAlertedAtStart() const {
+    std::lock_guard s_Lock(m_Mutex);
+    return m_MissionAlertedAtStart;
+}
+
 bool ExitGuard::KeepPlayable() const {
     std::lock_guard s_Lock(m_Mutex);
     return m_KeepPlayable;
