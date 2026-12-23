@@ -341,8 +341,7 @@ void NoPenalty::CheckRestartedCpdSet(uint32_t p_EventIndex, std::string_view p_C
 
 // Game thread, at eLoading_ScenePlaying (np::DeathCpdAtPlaying).
 void NoPenalty::DeathCpdAtPlaying() {
-    const np::DeathCpdStep s_Step =
-        np::DeathCpdAtPlaying(m_AutoRestartDeath.load(), m_MissionOrTeardown.load(), m_Death.restorePending);
+    const np::DeathCpdStep s_Step = np::DeathCpdAtPlaying(m_MissionOrTeardown.load(), m_Death.restorePending);
 
     switch (s_Step) {
         case np::DeathCpdStep::None: break;
