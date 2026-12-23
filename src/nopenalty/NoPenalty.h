@@ -7,6 +7,7 @@
 #include "SafehouseArrival.h"
 #include "HardcoreToggle.h"
 #include "PrestigeRestart.h"
+#include "RestartNotice.h"
 #include "QuickStart.h"
 #include "Territory.h"
 #include "Tools.h"
@@ -49,7 +50,7 @@ class ZHttpResultDynamicObject;
 // - auto_arm_exit: the pause menu's Exit arms np::ExitGuard, which blocks the mission's penalties through its
 //   teardown and protects the next safehouse visit, surviving a game restart through np::PendingExit.
 // - auto_restart_on_death, auto_restart_on_hardcore_prestige_fail: restart the mission instead of failing it
-//   (DeathRestart.h, PrestigeRestart.h).
+//   (DeathRestart.h, PrestigeRestart.h), with a notice that says why (RestartNotice.h).
 // - keep_tools_on_hardcore_toggle, keep_on_abort_campaign: np::HardcoreToggleGuard.
 // - pause_restart, freelancer_straight_to_safehouse: menu files in the mod's patch package (PauseRestart.h,
 //   QuickStart.h).
@@ -316,8 +317,11 @@ private:
     void FailRestart(const std::string& p_Reason);
     void CheckRestartWatchdog();
     void CheckExitGuardTimers();
-    // The showdown reminder, while showdown_reminder is on (render thread).
-    void DrawShowdownNotice();
+    // Render thread: the on-screen notices, one at a time. The bool ones return whether they drew.
+    void DrawNotices();
+    bool DrawRestartNotice();
+    // While showdown_reminder is on.
+    bool DrawShowdownNotice();
     static int64_t SteadyNowMs();
     void DrawDetailsSection(const OverlaySnapshot& p_Snapshot);
     // The window's Settings, Logs and Testing tools sections, drawn from kNpSettings; a change is saved at once
@@ -401,6 +405,10 @@ private:
     // Set with m_RestartRequested; while set, further requests are ignored. Cleared on scene load and clear,
     // when the restart could not be sent, and by the restart watchdog.
     std::atomic<bool> m_RestartPending = false;
+    // Why the pending restart was requested, stored before m_RestartRequested by the request that set
+    // m_RestartPending. Read by DrawRestartNotice. It keeps its value while the notice shows: a new request needs the
+    // reloaded mission to play or the restart watchdog to run out, and both take longer than kRestartNoticeSeconds.
+    std::atomic<np::RestartCause> m_RestartCause = np::RestartCause::Death;
     // The game reported a restart (np::IsRestartEvent), the mod's or the pause menu's, and its scene clear has not
     // come yet. Set by the event hook; reset on scene load and clear.
     std::atomic<bool> m_RestartEventSeen = false;
@@ -446,6 +454,10 @@ private:
 
     std::mutex m_SnapshotMutex;
     OverlaySnapshot m_Snapshot;
+
+    // Posted when RestartLevel is sent (game thread), drawn by DrawRestartNotice (render thread).
+    static constexpr double kRestartNoticeSeconds = 6.0;
+    np::ScreenNotice m_RestartNotice {kRestartNoticeSeconds};
 
     // Posted at a showdown's eLoading_ScenePlaying (game thread), drawn by DrawShowdownNotice (render thread).
     static constexpr double kShowdownNoticeSeconds = 6.0;
