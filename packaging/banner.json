@@ -7,21 +7,18 @@
         {
           "name": "banner",
           "size": [1920, 1080],
-          "grid": [3, 3],
+          "grid": [3, 2],
           "band": 230,
           "title_size": 128,
           "tagline_size": 44,
-          "caption_size": 30,
+          "caption_size": 36,
           "shots": [
-            { "file": "main-menu-freelancer.jpg", "crop": [380, 180, 1252, 560], "caption": "Skip to safehouse", "brightness": 1 },
-            { "file": "restart-menu-option.jpg", "crop": [20, 92, 480, 292], "caption": "Restart missions", "caption_at": "bottom right", "brightness": 1 },
-            { "file": "exit-warning.jpg", "crop": [315, 207, 965, 490], "caption": "Penalty-free exit", "brightness": 1 },
-            { "file": "death-mission-failed-4.jpg", "crop": [0, 243, 1280, 800], "caption": "Restart on death", "caption_at": "top right", "brightness": 1.5 },
-            { "file": "enable-hardcore-warning.jpg", "crop": [315, 207, 965, 490], "caption": "Keep your tools", "caption_at": "top left", "brightness": 1 },
-            { "file": "prestige-fail-restart-1.jpg", "crop": [0, 156, 1000, 592], "caption": "Prestige retries", "caption_at": "bottom right", "brightness": 1.15 },
-            { "file": "abort-campaign-warning.jpg", "crop": [315, 207, 965, 490], "caption": "Abort for free", "caption_at": "top left", "brightness": 1 },
-            { "file": "showdown-reminder-alert.jpg", "crop": [440, 235, 1270, 596], "caption": "Showdown warning", "caption_at": "bottom right", "brightness": 1 },
-            { "file": "version-update-notification.jpg", "crop": [640, 200, 1280, 479], "caption": "One-click updates", "caption_at": "bottom right", "brightness": 1 }
+            { "file": "restart-menu-option.jpg", "crop": [20, 92, 500, 408], "caption": "Restart missions", "caption_at": "bottom right", "brightness": 1 },
+            { "file": "exit-warning.jpg", "crop": [360, 190, 920, 559], "caption": "Penalty-free exit", "caption_at": "top left", "brightness": 1 },
+            { "file": "death-mission-failed-4.jpg", "crop": [60, 207, 960, 800], "caption": "Restart on death", "caption_at": "top right", "brightness": 1.5 },
+            { "file": "abort-campaign-warning.jpg", "crop": [360, 190, 920, 559], "caption": "Abort for free", "caption_at": "top left", "brightness": 1 },
+            { "file": "prestige-fail-restart-1.jpg", "crop": [0, 52, 840, 605], "caption": "Restart on failed prestige", "caption_at": "bottom right", "brightness": 1 },
+            { "file": "enable-hardcore-warning.jpg", "crop": [360, 190, 920, 559], "caption": "Keep your tools", "caption_at": "top left", "brightness": 1 }
           ]
         },
         {
