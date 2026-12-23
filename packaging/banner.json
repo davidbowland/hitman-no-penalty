@@ -1,39 +1,40 @@
 {
-  "title": "NoPenalty",
-  "tagline": "Freelancer without the penalties",
-  "banners": [
+  "mods": [
     {
-      "name": "banner",
-      "size": [1920, 1080],
-      "grid": [2, 2],
-      "box": [700, 250],
-      "title_size": 128,
-      "tagline_size": 44,
-      "shots": [
-        { "file": "settings-menu.jpg", "crop": [20, 58, 999, 609] },
-        { "file": "restart-menu-option.jpg", "crop": [20, 60, 660, 420] },
-        { "file": "enable-hardcore-mode.jpg", "crop": [160, 100, 1120, 640] },
-        { "file": "showdown-reminder-alert.jpg", "crop": [400, 215, 1280, 710] }
-      ]
-    },
-    {
-      "name": "banner-1300x372",
-      "size": [1300, 372],
-      "grid": [3, 2],
-      "gap": 4,
-      "bar": 6,
-      "pad": 28,
-      "line_gap": 12,
-      "box": [480, 150],
-      "title_size": 64,
-      "tagline_size": 26,
-      "shots": [
-        { "file": "settings-menu.jpg", "crop": [60, 60, 700, 334] },
-        { "file": "restart-menu-option.jpg", "crop": [10, 180, 650, 454] },
-        { "file": "showdown-reminder-alert.jpg", "crop": [700, 190, 1280, 438] },
-        { "file": "version-update-notification.jpg", "crop": [700, 100, 1280, 348] },
-        { "file": "enable-hardcore-mode.jpg", "crop": [390, 345, 890, 559] },
-        { "file": "successful-version-update.jpg", "crop": [700, 150, 1280, 398] }
+      "title": "NoPenalty",
+      "tagline": "Freelancer without the penalties",
+      "banners": [
+        {
+          "name": "banner",
+          "size": [1920, 1080],
+          "grid": [3, 2],
+          "band": 230,
+          "title_size": 128,
+          "tagline_size": 44,
+          "caption_size": 36,
+          "shots": [
+            { "file": "restart-menu-option.jpg", "crop": [20, 92, 500, 408], "caption": "Restart missions", "caption_at": "bottom right", "brightness": 1 },
+            { "file": "exit-warning.jpg", "crop": [360, 190, 920, 559], "caption": "Penalty-free exit", "caption_at": "top left", "brightness": 1 },
+            { "file": "death-notice-2.jpg", "crop": [440, 139, 1280, 692], "caption": "Restart on death", "caption_at": "top right", "brightness": 2 },
+            { "file": "abort-campaign-warning.jpg", "crop": [360, 190, 920, 559], "caption": "Abort for free", "caption_at": "top left", "brightness": 1 },
+            { "file": "prestige-fail-notice-2.jpg", "crop": [390, 160, 1280, 746], "caption": "Restart on failed prestige", "caption_at": "top left", "brightness": 1 },
+            { "file": "enable-hardcore-warning.jpg", "crop": [360, 190, 920, 559], "caption": "Keep your tools", "caption_at": "top left", "brightness": 1 }
+          ]
+        },
+        {
+          "name": "banner-1300x372",
+          "size": [1300, 372],
+          "inset": 30,
+          "gap": 4,
+          "grid": [4, 1],
+          "caption_size": 24,
+          "shots": [
+            { "file": "restart-menu-option.jpg", "crop": [0, 150, 295, 476], "caption": "Restart missions", "brightness": 1 },
+            { "file": "exit-warning.jpg", "crop": [375, 190, 905, 832], "caption": "Penalty-free exit", "brightness": 1 },
+            { "file": "death-mission-failed-4.jpg", "crop": [20, 230, 718, 1076], "caption": "Restart on death", "brightness": 1.5 },
+            { "file": "enable-hardcore-warning.jpg", "crop": [375, 190, 957, 832], "caption": "Keep your tools", "brightness": 1 }
+          ]
+        }
       ]
     }
   ]
