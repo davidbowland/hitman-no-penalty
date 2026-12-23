@@ -87,6 +87,21 @@ TEST_CASE("screen notice: a post is shown at a time that rounds against its dura
     CHECK(s_Notice.Visible(0.001));
 }
 
+TEST_CASE("screen notice: the time left runs from 1 to 0 and starts over with a new post") {
+    np::ScreenNotice s_Notice(6.0);
+    CHECK(s_Notice.Remaining(10.0) == 0.0f);
+    s_Notice.Post();
+    REQUIRE(s_Notice.Visible(10.0));
+    CHECK(s_Notice.Remaining(10.0) == doctest::Approx(1.0f));
+    CHECK(s_Notice.Remaining(13.0) == doctest::Approx(0.5f));
+    CHECK(s_Notice.Remaining(16.0) == 0.0f);
+    s_Notice.Post();
+    REQUIRE(s_Notice.Visible(14.0));
+    CHECK(s_Notice.Remaining(14.0) == doctest::Approx(1.0f));
+    s_Notice.Hide();
+    CHECK(s_Notice.Remaining(14.0) == 0.0f);
+}
+
 TEST_CASE("screen notice: posts from another thread are seen") {
     np::ScreenNotice s_Notice(6.0);
     std::atomic<bool> s_Posted = false;

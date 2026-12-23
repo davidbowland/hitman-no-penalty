@@ -30,6 +30,14 @@ public:
         return p_NowSeconds < m_Until;
     }
 
+    // Render thread: the part of its time left, from 1 at its first Visible to 0 at its end (0: not showing).
+    float Remaining(double p_NowSeconds) const {
+        if (p_NowSeconds < m_From || p_NowSeconds >= m_Until)
+            return 0.0f;
+
+        return static_cast<float>((m_Until - p_NowSeconds) / m_Seconds);
+    }
+
     // Render thread: end the one showing now, and drop a post not yet seen.
     void Hide() {
         m_Seen = m_Serial.load(std::memory_order_acquire);
