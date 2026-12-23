@@ -280,6 +280,7 @@ void NoPenalty::Init() {
         NP_INSTALL_DETOUR(ZAchievementManagerSimple_OnEventSent);
         NP_INSTALL_DETOUR(ZDynamicPageController_Expand);
         NP_INSTALL_DETOUR(ZDynamicPageController_HandleActionObject2);
+        NP_INSTALL_DETOUR(ZUIText_TryGetTextFromNameHash);
 
 #undef NP_INSTALL_DETOUR
 

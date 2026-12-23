@@ -45,6 +45,7 @@
 class ZAchievementManagerSimple;
 class ZDynamicPageController;
 class ZHttpResultDynamicObject;
+class ZUIText;
 
 // The plugin. Each feature sits behind a [settings] key (kNpSettings):
 // - auto_arm_exit: the pause menu's Exit arms np::ExitGuard, which blocks the mission's penalties through its
@@ -101,6 +102,9 @@ private:
                           IPackageManager::SPartitionInfo* th, int32_t index, ZString partitionID,
                           IPackageManager::EPartitionType type, int32_t patchLevel);
     DECLARE_PLUGIN_DETOUR(NoPenalty, void, ZHttpResultDynamicObject_OnBufferReady, ZHttpResultDynamicObject* th);
+    // Temporary test build only (TextProbe.cpp).
+    DECLARE_PLUGIN_DETOUR(NoPenalty, bool, ZUIText_TryGetTextFromNameHash, ZUIText* th, int32 nNameHash,
+                          ZString& sResult, int32_t& outMarkupResult);
 
     // The overlay section a setting is shown in. Updates: the top of the Settings section, under the version and
     // above the showdown warning.
