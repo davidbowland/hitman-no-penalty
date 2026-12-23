@@ -256,10 +256,9 @@ private:
     // Opens p_Url (ASCII) in the browser; false when it can't. A failure is logged as "<p_Tag>: couldn't open
     // <p_What> (error N)", never with p_Url itself: the bug form's link carries the player's description.
     static bool OpenUrl(std::string_view p_Tag, std::string_view p_What, const std::string& p_Url);
-    // Render thread: picks the first safehouse visit's notice, draws it (returns whether it drew), and draws the
-    // window's update section.
+    // Render thread: picks the first safehouse visit's notice, draws it, and draws the window's update section.
     void CheckUpdateNotice();
-    bool DrawUpdateNotice();
+    void DrawUpdateNotice();
     void DrawUpdateSection();
 
     // The bug report (BugReportGlue.cpp does the work, BugReportUi.cpp draws the Report a bug fold; BugReport.h has
@@ -318,7 +317,7 @@ private:
     void FailRestart(const std::string& p_Reason);
     void CheckRestartWatchdog();
     void CheckExitGuardTimers();
-    // Render thread: the on-screen notices, one at a time. Each Draw* returns whether it drew.
+    // Render thread: the on-screen notices, one at a time. The bool ones return whether they drew.
     void DrawNotices();
     bool DrawRestartNotice();
     // While showdown_reminder is on.
@@ -407,7 +406,8 @@ private:
     // when the restart could not be sent, and by the restart watchdog.
     std::atomic<bool> m_RestartPending = false;
     // Why the pending restart was requested, stored before m_RestartRequested by the request that set
-    // m_RestartPending. Read by DrawRestartNotice: no new request can come while the notice shows.
+    // m_RestartPending. Read by DrawRestartNotice. It keeps its value while the notice shows: a new request needs the
+    // reloaded mission to play or the restart watchdog to run out, and both take longer than kRestartNoticeSeconds.
     std::atomic<np::RestartCause> m_RestartCause = np::RestartCause::Death;
     // The game reported a restart (np::IsRestartEvent), the mod's or the pause menu's, and its scene clear has not
     // come yet. Set by the event hook; reset on scene load and clear.

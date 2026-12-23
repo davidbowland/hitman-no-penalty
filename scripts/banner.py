@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds the banner images in banner/: screenshots from banner/shots/ in a grid,
-optionally with the mod's title and tagline. banner/shots/ is gitignored; copy the screenshots there
-yourself. The banners are committed.
+optionally with the mod's title and tagline. banner/shots/ is gitignored; copy the
+screenshots there yourself. The banners are committed.
 
 Usage: scripts/banner.py [name ...]   (run from anywhere; paths are relative to the
 repository; a name is a mod's title without spaces, such as NoPenalty, or a finished

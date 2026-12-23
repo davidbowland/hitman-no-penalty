@@ -59,15 +59,15 @@ void DrawNoticeStrip(const char* p_Icon, std::string_view p_Title, std::string_v
     const np::NoticeStripLayout s_Strip =
         np::LayoutNoticeStrip(s_Viewport->Pos.x, s_Viewport->Pos.y, s_Viewport->Size.x, s_Viewport->Size.y, s_Base);
     // Broken at spaces only (np::WrapLinesForFont): AddText's own wrap width can split a word.
-    const std::vector<std::string_view> s_Title =
+    const std::vector<std::string_view> s_TitleLines =
         np::WrapLinesForFont(s_Font, s_Strip.titleSize, p_Title, s_Strip.textWidth);
-    const std::vector<std::string_view> s_Body =
+    const std::vector<std::string_view> s_BodyLines =
         np::WrapLinesForFont(s_Font, s_Strip.bodySize, p_Body, s_Strip.textWidth);
     ImDrawList* s_DrawList = ImGui::GetForegroundDrawList();
 
     s_DrawList->AddRectFilled(
         ImVec2(s_Strip.x, s_Strip.y),
-        ImVec2(s_Strip.x + s_Strip.width, np::NoticeStripBottom(s_Strip, s_Title.size(), s_Body.size())),
+        ImVec2(s_Strip.x + s_Strip.width, np::NoticeStripBottom(s_Strip, s_TitleLines.size(), s_BodyLines.size())),
         kStripBackground);
     s_DrawList->AddRectFilled(ImVec2(s_Strip.tileX, s_Strip.tileY),
                               ImVec2(s_Strip.tileX + s_Strip.tileSize, s_Strip.tileY + s_Strip.tileSize), kStripWhite);
@@ -78,13 +78,14 @@ void DrawNoticeStrip(const char* p_Icon, std::string_view p_Title, std::string_v
                                std::round(s_Strip.tileY + (s_Strip.tileSize - s_Icon.y) * 0.5f)),
                         kStripIcon, p_Icon);
 
-    np::AddTextLines(s_DrawList, s_Font, s_Strip.titleSize, ImVec2(s_Strip.textX, s_Strip.textY), kStripWhite, s_Title);
+    np::AddTextLines(s_DrawList, s_Font, s_Strip.titleSize, ImVec2(s_Strip.textX, s_Strip.textY), kStripWhite,
+                     s_TitleLines);
     np::AddTextLines(s_DrawList, s_Font, s_Strip.bodySize,
-                     ImVec2(s_Strip.textX,
-                            s_Strip.textY + s_Strip.titleSize * static_cast<float>(s_Title.size()) + s_Strip.titleGap),
-                     kStripBody, s_Body);
+                     ImVec2(s_Strip.textX, s_Strip.textY + s_Strip.titleSize * static_cast<float>(s_TitleLines.size()) +
+                                               s_Strip.titleGap),
+                     kStripBody, s_BodyLines);
 
-    const float s_BarcodeY = np::NoticeBarcodeY(s_Strip, s_Title.size(), s_Body.size());
+    const float s_BarcodeY = np::NoticeBarcodeY(s_Strip, s_TitleLines.size(), s_BodyLines.size());
 
     for (const np::BarcodeBar& s_Bar : np::BarcodeBars(s_Strip.textWidth, std::round(s_Base / 12.0f), p_Remaining))
         s_DrawList->AddRectFilled(ImVec2(s_Strip.textX + s_Bar.x, s_BarcodeY),
@@ -342,11 +343,11 @@ void NoPenalty::CheckUpdateNotice() {
         m_UpdateNoticeVersion);
 }
 
-bool NoPenalty::DrawUpdateNotice() {
+void NoPenalty::DrawUpdateNotice() {
     const double s_Now = ImGui::GetTime();
 
     if (!m_UpdateNotice.Visible(s_Now))
-        return false;
+        return;
 
     const float s_Remaining = m_UpdateNotice.Remaining(s_Now);
     const std::string& s_Version = m_UpdateNoticeVersion;
@@ -370,8 +371,6 @@ bool NoPenalty::DrawUpdateNotice() {
             break;
         case np::UpdateNotice::None: break;
     }
-
-    return true;
 }
 
 // The box at the top of the window while there is an update to offer, under way, done or failed.

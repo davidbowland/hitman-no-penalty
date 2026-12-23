@@ -25,7 +25,8 @@ TEST_CASE("notice strip: flush with the right edge, with the text inside it") {
     }
 }
 
-// Line counts are assumed (wrapping needs the overlay's font): the showdown reminder's 1 + 3 is the longest notice.
+// Line counts are assumed (wrapping needs the overlay's font): 1 + 3 is the showdown reminder, 2 + 2 a notice whose
+// title wraps.
 TEST_CASE("notice strip: ends above the other mod's card on the Deck, up to a 26 px font") {
     for (float s_Font = 12.0f; s_Font <= 26.0f; s_Font += 1.0f) {
         CAPTURE(s_Font);
@@ -43,7 +44,7 @@ TEST_CASE("notice strip: the shortest notice still covers the icon tile") {
     }
 }
 
-TEST_CASE("notice strip: a tiny or empty viewport stays inside it with a usable text width") {
+TEST_CASE("notice strip: no wider than a tiny or empty viewport, with a usable text width") {
     for (const float s_Width : {0.0f, 1.0f, 40.0f}) {
         CAPTURE(s_Width);
         const np::NoticeStripLayout s_Strip = np::LayoutNoticeStrip(0.0f, 0.0f, s_Width, 10.0f, 12.0f);
