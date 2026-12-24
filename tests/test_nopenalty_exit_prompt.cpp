@@ -45,7 +45,7 @@ TEST_CASE("exit prompt: a showdown leads with the warning and never promises tha
         for (const auto s_Alerted : {np::AlertedAtStart::No, np::AlertedAtStart::Yes, np::AlertedAtStart::Unknown}) {
             const std::string s_Text = Prompt(s_Id, true, s_Alerted);
             CHECK(s_Text.starts_with("This is a showdown."));
-            CHECK(Has(s_Text, "your campaign will be over"));
+            CHECK(Has(s_Text, "your campaign will fail"));
             CHECK_FALSE(Has(s_Text, "keep"));
         }
     }
