@@ -14,11 +14,11 @@
           "caption_size": 36,
           "shots": [
             { "file": "restart-menu-option.jpg", "crop": [20, 92, 500, 408], "caption": "Restart missions", "caption_at": "bottom right", "brightness": 1 },
-            { "file": "exit-warning.jpg", "crop": [360, 190, 920, 559], "caption": "Penalty-free exit", "caption_at": "top left", "brightness": 1 },
+            { "file": "quit-game-new-text.jpg", "crop": [360, 190, 920, 559], "caption": "Penalty-free exit", "caption_at": "top left", "brightness": 1 },
             { "file": "death-notice-2.jpg", "crop": [440, 139, 1280, 692], "caption": "Restart on death", "caption_at": "top right", "brightness": 2 },
-            { "file": "abort-campaign-warning.jpg", "crop": [360, 190, 920, 559], "caption": "Abort for free", "caption_at": "top left", "brightness": 1 },
-            { "file": "prestige-fail-notice-2.jpg", "crop": [390, 160, 1280, 746], "caption": "Restart on failed prestige", "caption_at": "top left", "brightness": 1 },
-            { "file": "enable-hardcore-warning.jpg", "crop": [360, 190, 920, 559], "caption": "Keep your tools", "caption_at": "top left", "brightness": 1 }
+            { "file": "abort-campaign-new-text.jpg", "crop": [360, 190, 920, 559], "caption": "Abort for free", "caption_at": "top left", "brightness": 1 },
+            { "file": "prestige-fail-notice-1.jpg", "crop": [390, 160, 1280, 746], "caption": "Restart on failed prestige", "caption_at": "top left", "brightness": 1 },
+            { "file": "enable-hardcore-new-text.jpg", "crop": [360, 190, 920, 559], "caption": "Keep your tools", "caption_at": "top left", "brightness": 1 }
           ]
         },
         {
@@ -30,9 +30,9 @@
           "caption_size": 24,
           "shots": [
             { "file": "restart-menu-option.jpg", "crop": [0, 150, 295, 476], "caption": "Restart missions", "brightness": 1 },
-            { "file": "exit-warning.jpg", "crop": [375, 190, 905, 832], "caption": "Penalty-free exit", "brightness": 1 },
-            { "file": "death-mission-failed-4.jpg", "crop": [20, 230, 718, 1076], "caption": "Restart on death", "brightness": 1.5 },
-            { "file": "enable-hardcore-warning.jpg", "crop": [375, 190, 957, 832], "caption": "Keep your tools", "brightness": 1 }
+            { "file": "quit-game-new-text.jpg", "crop": [375, 190, 905, 832], "caption": "Penalty-free exit", "brightness": 1 },
+            { "file": "death-notice-2.jpg", "crop": [470, 150, 1280, 1132], "caption": "Restart on death", "brightness": 2 },
+            { "file": "enable-hardcore-new-text.jpg", "crop": [375, 190, 957, 832], "caption": "Keep your tools", "brightness": 1 }
           ]
         }
       ]
