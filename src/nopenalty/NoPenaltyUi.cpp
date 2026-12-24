@@ -39,7 +39,7 @@ constexpr ImU32 kStripBody = IM_COL32(236, 236, 236, 255);
 
 constexpr const char* kShowdownTitle = "Showdown";
 constexpr const char* kShowdownBody =
-    "Dying or exiting early results in a campaign loss. Restart from the pause menu still works.";
+    "Dying or exiting early will fail the campaign. Restart from the pause menu still works.";
 
 constexpr const char* kSdkReleases = "https://github.com/OrfeasZ/ZHMModSDK/releases";
 
@@ -489,8 +489,7 @@ void NoPenalty::DrawSettingsSection() {
         ImGui::TextColored(kAmberColor, ICON_MD_WARNING_AMBER);
         const float s_Used = ImGui::GetItemRectSize().x + ImGui::GetStyle().ItemSpacing.x;
         ImGui::SameLine();
-        np::WrappedText("Showdowns: dying or exiting early results in a campaign loss.",
-                        std::max(p_Width - s_Used, 1.0f));
+        np::WrappedText("Showdowns: dying or exiting early will fail the campaign.", std::max(p_Width - s_Used, 1.0f));
     });
     DrawSettingRows(NpSection::Settings);
     ImGui::Spacing();
