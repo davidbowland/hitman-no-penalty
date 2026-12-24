@@ -27,7 +27,11 @@ To update: NoPenalty checks for new versions when the game starts and tells you
 on your first safehouse visit. Press ~, click NoPenalty, and click Update. To
 update by hand instead, repeat steps 2 to 4.
 
-To uninstall: turn off Show Restart and "Freelancer goes straight to the
-safehouse", then restart the game once, so NoPenalty removes the game package it
-adds. Then turn NoPenalty off in the SDK's mod list, or delete
+To uninstall: turn off these four settings, then restart the game once, so
+NoPenalty removes the game package it adds:
+  - Show Restart
+  - Freelancer goes straight to the safehouse
+  - Keep your tools when you switch
+  - Keep tools and merces when aborting
+Then turn NoPenalty off in the SDK's mod list, or delete
 Retail\mods\NoPenalty.dll.
