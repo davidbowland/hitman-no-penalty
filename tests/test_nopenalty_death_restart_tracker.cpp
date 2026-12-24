@@ -247,4 +247,19 @@ TEST_CASE("death restart tracker: with no values read, a death restart writes no
     CHECK_FALSE(s_Tracker.RestorePending());
     // The failure mark is still blocked.
     CHECK(s_Tracker.StaleFail().OnPin(np::kPayoutFailedChanged, kOnTrue) == np::StaleFailPin::Block);
+    // The restarted mission's values may be the death's, so they are not kept.
+    CHECK(s_Tracker.OnPlaying(true) == np::DeathCpdStep::None);
+}
+
+TEST_CASE("death restart tracker: a pending write-back is dropped when another scene reaches playing") {
+    np::DeathRestartTracker s_Tracker;
+    s_Tracker.OnSceneLoad(kMeyer, true);
+    REQUIRE(s_Tracker.OnPlaying(true) == np::DeathCpdStep::Keep);
+    np::KeptCpd s_Kept;
+    s_Kept.death[0] = 1;
+    s_Tracker.Keep(s_Kept);
+
+    REQUIRE(s_Tracker.OnSceneClear(true, true, kMeyer).restore);
+    CHECK(s_Tracker.OnPlaying(false) == np::DeathCpdStep::Drop);
+    CHECK_FALSE(s_Tracker.RestorePending());
 }

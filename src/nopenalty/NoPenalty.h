@@ -54,7 +54,8 @@ class ZUIText;
 //   pause menu's exit confirmations say so (ExitPrompt.h).
 // - auto_restart_on_death, auto_restart_on_hardcore_prestige_fail: restart the mission instead of failing it
 //   (DeathRestart.h, PrestigeRestart.h), with a notice that says why (RestartNotice.h).
-// - keep_tools_on_hardcore_toggle, keep_on_abort_campaign: np::HardcoreToggleGuard.
+// - keep_tools_on_hardcore_toggle, keep_on_abort_campaign: np::HardcoreToggleGuard. The safehouse's
+//   confirmations say so, through the mod's patch package (DialogText.h).
 // - pause_restart, freelancer_straight_to_safehouse: menu files in the mod's patch package (PauseRestart.h,
 //   QuickStart.h).
 // - showdown_reminder: the showdown notice (np::ScreenNotice, drawn in OnDrawUI).
@@ -436,9 +437,9 @@ private:
     // The menu package. Whether the first scene load's dashboard.json check ran (game thread), and the patch
     // level chunk0 is raised to (0: none), set in Init before the partition detour can run.
     bool m_QuickStartChecked = false;
-    // The settings the text file is changed for, as they were in Init (their messages change at the next game start).
-    np::DialogTextOptions m_DialogText;
     std::atomic<int> m_PatchLevelTarget = 0;
+    // The settings the package's text file is changed for, set in Init.
+    np::DialogTextOptions m_DialogText;
     // Set in Init, read by the partition detour: the other chunk0 patch packages' numbers, and whether
     // MaxPatchLevel is enabled in mods.ini.
     std::vector<int> m_OtherChunk0Patches;

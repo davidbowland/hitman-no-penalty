@@ -32,16 +32,16 @@ struct DialogTextPatch {
     size_t replaced = 0;
 };
 
-// p_File with the messages p_Options asks for replaced. Only a message whose text is still the English one the mod knows
-// is replaced; every other text is kept byte for byte. Not ok when nothing was replaced, or when p_File does not have
-// exactly the layout above.
+// p_File with the messages p_Options asks for replaced. Only a message whose text is still the English one the mod
+// knows is replaced; every other text is kept byte for byte. Not ok when nothing was replaced, or when p_File does not
+// have exactly the layout above.
 DialogTextPatch PatchDialogText(std::string_view p_File, const DialogTextOptions& p_Options);
 
 // p_File is a text file changed by the mod, any version: one of the messages above holds kDialogTextMarker.
 bool IsPatchedDialogText(std::string_view p_File);
 
-// In every message the mod writes and none of the game's. A reworded message must keep it, or the mod would take its own
-// earlier package for another mod's.
+// In every message the mod writes and none of the game's. A reworded message must keep it, or the mod would take its
+// own earlier package for another mod's.
 inline constexpr std::string_view kDialogTextMarker = "You will keep your ";
 
 // A text as the file stores it (encrypted and padded), and back (without the padding; empty when the size is not a

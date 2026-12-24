@@ -113,12 +113,12 @@ bool IsOwnMenuRpkg(std::span<const uint8_t> p_File) {
 
     for (const pkg::PackageResource& s_Resource : s_Parsed.resources) {
         const std::string_view s_Data(reinterpret_cast<const char*>(s_Resource.data.data()), s_Resource.data.size());
-        const bool s_Text = s_Resource.hash == kDialogTextHash;
+        const bool s_IsText = s_Resource.hash == kDialogTextHash;
 
-        if (s_Resource.type != (s_Text ? "LOCR" : "JSON"))
+        if (s_Resource.type != (s_IsText ? "LOCR" : "JSON"))
             return false;
 
-        const bool s_Marked = s_Text ? IsPatchedDialogText(s_Data)
+        const bool s_Marked = s_IsText ? IsPatchedDialogText(s_Data)
                               : s_Resource.hash == kRestartJsonHash
                                   ? s_Data.find(FreelancerRestartClause()) != std::string_view::npos
                                   : s_Data.find(kSafehouseAccept) != std::string_view::npos ||

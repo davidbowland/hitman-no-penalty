@@ -12,11 +12,11 @@ namespace np {
 // costs with the penalty-free exit on.
 
 // The game's UI text IDs of the two messages.
-inline constexpr uint32_t kExitPromptId = 0x35692AC5;
-inline constexpr uint32_t kQuitPromptId = 0xD7DFF9CA;
+inline constexpr uint32_t kExitToMenuPromptId = 0x35692AC5;
+inline constexpr uint32_t kQuitGamePromptId = 0xD7DFF9CA;
 
 constexpr bool IsExitPrompt(uint32_t p_TextId) {
-    return p_TextId == kExitPromptId || p_TextId == kQuitPromptId;
+    return p_TextId == kExitToMenuPromptId || p_TextId == kQuitGamePromptId;
 }
 
 // The message to show in place of p_Original, the game's own text for p_TextId; empty to keep the game's. Only the
@@ -25,7 +25,7 @@ constexpr std::optional<std::string_view> ExitPromptText(uint32_t p_TextId, std:
                                                          bool p_Showdown, AlertedAtStart p_Alerted) {
     const bool s_Alerted = p_Alerted == AlertedAtStart::Yes;
 
-    if (p_TextId == kExitPromptId && p_Original.starts_with("Are you sure you want to abort the mission?")) {
+    if (p_TextId == kExitToMenuPromptId && p_Original.starts_with("Are you sure you want to abort the mission?")) {
         if (p_Showdown)
             return "This is a showdown. If you exit the mission now, your campaign will fail. Are you sure you want "
                    "to exit?";
@@ -37,7 +37,8 @@ constexpr std::optional<std::string_view> ExitPromptText(uint32_t p_TextId, std:
         return "Are you sure you want to exit the mission? You will keep your merces and gear.";
     }
 
-    if (p_TextId == kQuitPromptId && p_Original.starts_with("WARNING: If you quit now, you will fail the mission.")) {
+    if (p_TextId == kQuitGamePromptId &&
+        p_Original.starts_with("WARNING: If you quit now, you will fail the mission.")) {
         if (p_Showdown)
             return "This is a showdown. If you quit the game now, your campaign will fail. Are you sure you want to "
                    "quit?";

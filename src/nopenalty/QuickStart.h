@@ -49,7 +49,8 @@ std::string_view SafehouseStartAccept();
 // replacement. Pure text edit; the caller checks IsVanillaDashboard first.
 std::optional<std::string> PatchDashboardJson(std::string_view p_Text);
 
-// Which chunk0 patch package holds the game's current dashboard.json.
+// Which chunk0 patch package holds the game's current version of a menu file
+// (dashboard.json or the Freelancer text file).
 struct MenuSource {
     bool ok = false;
     int patch = -1;     // the package to read it from, when ok

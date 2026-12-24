@@ -346,12 +346,12 @@ DeathRestartTracker::Load DeathRestartTracker::OnSceneLoad(std::string_view p_Sc
 }
 
 DeathCpdStep DeathRestartTracker::OnPlaying(bool p_IsMission) {
-    m_RestartUnderWay = false;
+    const bool s_DeathRestart = std::exchange(m_RestartUnderWay, false);
 
     if (std::exchange(m_RestorePending, false))
         return p_IsMission ? DeathCpdStep::Restore : DeathCpdStep::Drop;
 
-    return p_IsMission ? DeathCpdStep::Keep : DeathCpdStep::None;
+    return p_IsMission && !s_DeathRestart ? DeathCpdStep::Keep : DeathCpdStep::None;
 }
 
 void DeathRestartTracker::Keep(const KeptCpd& p_Kept) {

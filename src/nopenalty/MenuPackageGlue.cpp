@@ -144,11 +144,11 @@ void NoPenalty::InstallPauseRestart() {
 // Init, before the game mounts its packages: writes (or removes) the mod's
 // patch package in Runtime and sets the patch level the partition detour
 // raises chunk0 to. The package holds every menu file NoPenalty changes:
-// restart.json (pause_restart) and dashboard.json
-// (freelancer_straight_to_safehouse, PrepareQuickStart), and the Freelancer
+// restart.json (pause_restart), dashboard.json
+// (freelancer_straight_to_safehouse, PrepareQuickStart) and the Freelancer
 // text file (keep_on_abort_campaign, keep_tools_on_hardcore_toggle,
-// PrepareDialogText). Every outcome is
-// logged and shown in the window.
+// PrepareDialogText). Every outcome is logged; the first two files' are also
+// shown in the window.
 void NoPenalty::InstallPauseRestartUnguarded() {
     m_DialogText = {m_KeepOnAbort.load(), m_KeepToolsOnToggle.load()};
     const fs::path s_Runtime = RuntimeFolder();
@@ -178,7 +178,7 @@ void NoPenalty::InstallPauseRestartUnguarded() {
         s_Exists ? pkg::ReadFileBytes(s_Own, &s_Read, size_t(1) << 20) : std::vector<uint8_t>();
 
     if (s_Exists && (!s_Read || !np::IsOwnMenuRpkg(s_Current))) {
-        // Another mod's file is left alone: both menu changes stay off.
+        // Another mod's file is left alone: every menu file change stays off.
         LogError("pause restart: not installed: {} exists and is not NoPenalty's package; left alone", s_Own.string());
         SetPauseRestartStatus("Not working: another mod already uses the file it needs (details in the log file).");
         SetQuickStartStatus("Not working: another mod already uses the file it needs (details in the log file).");

@@ -164,7 +164,7 @@ const std::array<NoPenalty::NpSetting, 17> NoPenalty::kNpSettings {{
     {"keep_tools_on_hardcore_toggle", "Hardcore", "Keep your tools when you switch",
      "Turning hardcore on or off at the safehouse no longer takes away your Freelancer tools. Aborting a campaign "
      "still does, unless \"Keep tools and merces when aborting\" is on.",
-     true, true, 3, &NoPenalty::m_KeepToolsOnToggle},
+     true, false, 3, &NoPenalty::m_KeepToolsOnToggle},
     {"auto_restart_on_hardcore_prestige_fail", "Hardcore", "Restart when the prestige objective fails",
      "On hardcore, failing the prestige objective ends your campaign. With this on, the mission restarts instead, "
      "so you can try again. It does nothing once you have chosen Exit. Normal campaigns are not affected. Doesn't "
@@ -184,7 +184,7 @@ const std::array<NoPenalty::NpSetting, 17> NoPenalty::kNpSettings {{
     {"keep_on_abort_campaign", "Campaign", "Keep tools and merces when aborting",
      "Aborting a Freelancer campaign at the safehouse no longer takes away your Freelancer tools or merces, so "
      "aborting is free. The campaign still ends, and you can start a new one.",
-     true, true, 4, &NoPenalty::m_KeepOnAbort},
+     true, false, 4, &NoPenalty::m_KeepOnAbort},
     // The log switches: np::LogTopicKey's keys (NpLogTopics.h). The Logs section's, in alphabetical order of label.
     {"log_quick_start", nullptr, "Log: Freelancer shortcut",
      "Writes how \"Freelancer goes straight to the safehouse\" was set up to the log file, for troubleshooting: "
@@ -484,8 +484,8 @@ bool NoPenalty::Fold(const char* p_Label, bool& p_Open) {
     return p_Open;
 }
 
-// Checkboxes saved to nopenalty.ini at once. Live settings apply at once; the others (pause_restart,
-// freelancer_straight_to_safehouse) at the next game start, since Init reads them before the package is built.
+// Checkboxes saved to nopenalty.ini at once. Live settings apply at once; the others, which change the menu package,
+// at the next game start, since Init reads them before the package is built.
 void NoPenalty::DrawSettingsSection() {
     // A heading, not a fold: this is the window's main content.
     ImGui::SeparatorText("Settings");
@@ -529,7 +529,7 @@ void NoPenalty::DrawTestingSection() {
 void NoPenalty::DrawSettingRows(NpSection p_Section) {
     const char* s_Group = nullptr;
 
-    // Whether the two start-up settings took (set in Init), shown under their own rows.
+    // Whether Restart and the Freelancer shortcut took (set in Init), shown under their own rows.
     std::string s_PauseRestart;
     std::string s_QuickStart;
 

@@ -8,7 +8,7 @@ Keep your merces and gear after failing, quitting, or restarting. Restart any mi
 
 ## Features
 
-Turn each feature on or off in the in-game menu. The first two take effect after you restart the game.
+Turn each feature on or off in the in-game menu. The menu marks a change that needs a game restart.
 
 - Skip straight from the main menu to the safehouse
 - Restart from the pause menu

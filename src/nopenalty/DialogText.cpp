@@ -13,7 +13,7 @@ namespace {
 constexpr std::array<uint32_t, 4> kKey = {0x53527737, 0x7506499E, 0xBD39AEE3, 0xA59E7268};
 constexpr uint32_t kDelta = 0x9E3779B9;
 constexpr uint32_t kRounds = 32;
-constexpr size_t kBlock = 8;
+constexpr size_t kBlockBytes = 8;
 
 struct Message {
     uint32_t id;
@@ -135,10 +135,10 @@ std::string Serialize(const std::vector<Language>& p_Languages) {
 
 std::string EncryptGameText(std::string_view p_Text) {
     std::string s_Padded(p_Text);
-    s_Padded.resize((p_Text.size() + kBlock - 1) / kBlock * kBlock, '\0');
+    s_Padded.resize((p_Text.size() + kBlockBytes - 1) / kBlockBytes * kBlockBytes, '\0');
     std::string s_Out;
 
-    for (size_t i = 0; i < s_Padded.size(); i += kBlock) {
+    for (size_t i = 0; i < s_Padded.size(); i += kBlockBytes) {
         uint32_t s_A = GetU32(s_Padded, i);
         uint32_t s_B = GetU32(s_Padded, i + 4);
         uint32_t s_Sum = 0;
@@ -159,10 +159,10 @@ std::string EncryptGameText(std::string_view p_Text) {
 std::string DecryptGameText(std::string_view p_Stored) {
     std::string s_Out;
 
-    if (p_Stored.size() % kBlock != 0)
+    if (p_Stored.size() % kBlockBytes != 0)
         return s_Out;
 
-    for (size_t i = 0; i < p_Stored.size(); i += kBlock) {
+    for (size_t i = 0; i < p_Stored.size(); i += kBlockBytes) {
         uint32_t s_A = GetU32(p_Stored, i);
         uint32_t s_B = GetU32(p_Stored, i + 4);
         uint32_t s_Sum = kDelta * kRounds;
