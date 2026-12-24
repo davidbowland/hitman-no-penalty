@@ -21,7 +21,8 @@ ZHMModSDK, the mod loader, installed first.
 6. In the game, press ~ and click NoPenalty to see its settings.
 
 Note: in showdown missions, dying or exiting early will fail the campaign,
-as it would without NoPenalty. Restart from the pause menu still works.
+and you can lose merces and gear, as you would without NoPenalty. Restart from
+the pause menu still works.
 
 To update: NoPenalty checks for new versions when the game starts and tells you
 on your first safehouse visit. Press ~, click NoPenalty, and click Update. To

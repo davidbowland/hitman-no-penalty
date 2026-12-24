@@ -19,7 +19,7 @@ Turn each feature on or off in the in-game menu. The menu marks a change that ne
 - Auto-restart when a hardcore prestige objective fails
 - Showdown warning: dying or exiting early will fail the campaign
 
-**Showdowns** are the exception: dying or exiting early will fail the campaign. Restart from the pause menu still works.
+**Showdowns** are the exception: dying or exiting early will fail the campaign, and you can lose merces and gear as you would without NoPenalty. Restart from the pause menu still works.
 
 **Alerted missions** carry a small risk when you exit. NoPenalty lifts the alert on your next safehouse visit, but in the rare case that it can't, you can still lose the campaign.
 
