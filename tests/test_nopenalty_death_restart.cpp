@@ -199,64 +199,6 @@ TEST_CASE("death restart: a CPD value is restored only when both reads differ") 
     CHECK_FALSE(np::DeathCpdNeedsRestore(std::nullopt, std::nullopt));
 }
 
-TEST_CASE("death restart: playing keeps, restores or drops the CPD values") {
-    using np::DeathCpdStep;
-
-    // A mission's first attempt reaching playing: its values are kept.
-    CHECK(np::DeathCpdAtPlaying(true, false) == DeathCpdStep::Keep);
-    // Not a mission: nothing.
-    CHECK(np::DeathCpdAtPlaying(false, false) == DeathCpdStep::None);
-
-    // The restarted mission after a death: restored (the kept values are not replaced).
-    CHECK(np::DeathCpdAtPlaying(true, true) == DeathCpdStep::Restore);
-    // Another scene (the restart did not happen): dropped.
-    CHECK(np::DeathCpdAtPlaying(false, true) == DeathCpdStep::Drop);
-}
-
-TEST_CASE("death restart: the scene clear writes the kept values back") {
-    // The death's restart clears the scene: the kept values are written back
-    // while the dying mission's bricks are still loaded.
-    const np::DeathClearInputs clear {
-        .diedProtected = true,
-        .restartStarted = true,
-        .haveKept = true,
-    };
-    CHECK(np::DeathCpdAtClear(clear));
-
-    // clear with one field changed.
-    const auto with = [&](auto p_Change) {
-        np::DeathClearInputs inputs = clear;
-        p_Change(inputs);
-        return np::DeathCpdAtClear(inputs);
-    };
-
-    // No death, no restart, or nothing kept: nothing.
-    CHECK_FALSE(
-        with([](auto& i) { i.diedProtected = false; })); // a restart with no death in this or an earlier attempt
-    CHECK_FALSE(with([](auto& i) { i.restartStarted = false; })); // 47 died, but no restart followed
-    CHECK_FALSE(with([](auto& i) { i.haveKept = false; }));
-}
-
-TEST_CASE("death restart: a later restart of the mission writes the values back again") {
-    // The pause menu's Restart in an attempt without a death, after an earlier attempt's death restart.
-    const np::DeathClearInputs pauseRestart {
-        .diedProtected = false,
-        .restartStarted = true,
-        .haveKept = true,
-        .deathInSave = true,
-    };
-    CHECK(np::DeathCpdAtClear(pauseRestart));
-
-    // Leaving the mission is not a restart.
-    np::DeathClearInputs leaving = pauseRestart;
-    leaving.restartStarted = false;
-    CHECK_FALSE(np::DeathCpdAtClear(leaving));
-
-    np::DeathClearInputs nothingKept = pauseRestart;
-    nothingKept.haveKept = false;
-    CHECK_FALSE(np::DeathCpdAtClear(nothingKept));
-}
-
 // A scene load between a death restart's scene clear and the restarted
 // mission's playing. The same mission's load is the restart's own; any other
 // means the mission was left.

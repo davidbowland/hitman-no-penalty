@@ -2,6 +2,7 @@
 
 #include "EntityIds.h"
 
+#include <array>
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
@@ -21,7 +22,8 @@ namespace np {
 // (DecideDeathRestart). The guard ends when the restarted mission reaches
 // playing; the CPD values the death reset are written back (DeathCpdValues,
 // MissionCpdValues) and the stale failure mark is kept from zeroing the payout
-// (StaleFailWatch).
+// (StaleFailWatch). DeathRestartTracker carries all that from one restart to the
+// next.
 inline constexpr std::string_view kDeathEvent = "MissionWounded_Event";
 
 // The game event is 47's death (kDeathEvent).
@@ -121,26 +123,6 @@ enum class DeathCpdStep : uint8_t {
     Drop,    // a restore was pending but another scene reached playing
 };
 
-// What to do at eLoading_ScenePlaying. p_RestorePending is set at a death
-// restart's scene clear and survives a same-mission load (DeathRestartLoad). The
-// values are kept whether or not the setting is on, since it can be turned on
-// before 47 dies. While a restore is pending they are not replaced, since the
-// restarted mission's own carry the death's.
-DeathCpdStep DeathCpdAtPlaying(bool p_IsMission, bool p_RestorePending);
-
-struct DeathClearInputs {
-    bool diedProtected = false;  // 47 died in this scene with the save protected (DeathProtect::Protect)
-    bool restartStarted = false; // RestartLevel was sent, or the game reported a restart
-    bool haveKept = false;
-    bool deathInSave = false; // an earlier attempt ended in a death restart, and none has failed on its own since
-};
-
-// A death restart is any restart of a mission whose save may hold a death's
-// values: the one after the death, and any later one (the pause menu's or the
-// prestige restart), which loads them from the save again. True at the scene
-// clear of one with values kept, so they are written back now.
-bool DeathCpdAtClear(const DeathClearInputs& p_Inputs);
-
 // A death restart usually replays the scene without a load, but on some maps
 // RestartLevel loads the same mission's scene again. A Freelancer mission load
 // between the restart's scene clear and the restarted mission reaching playing
@@ -234,6 +216,68 @@ public:
 
 private:
     std::atomic<State> m_State = State::Off;
+};
+
+// The values read when an attempt reached playing, in the order of DeathCpdValues
+// and MissionCpdValues; empty for one that could not be read.
+struct KeptCpd {
+    std::array<std::optional<int32_t>, kDeathCpdCount> death {};
+    std::array<std::optional<int32_t>, kMissionCpdCount> mission {};
+
+    bool Any() const;
+};
+
+// The death restart from one scene to the next. A death restart is any restart
+// of a mission whose save may hold a death's values: the one after the death,
+// and any later one (the pause menu's or the prestige restart), which loads them
+// from the save again. Game thread, except OnOwnFailure and StaleFail (any thread).
+class DeathRestartTracker {
+public:
+    struct Clear {
+        bool isDeathRestart = false;
+        bool restore = false; // write the kept values back now, while the mission is still loaded
+    };
+
+    // A scene clear. p_DiedProtected: 47 died in this scene with the save
+    // protected (DeathProtect::Protect). p_RestartStarted: RestartLevel was sent,
+    // or the game reported a restart. p_Scene: the scene resource being cleared.
+    Clear OnSceneClear(bool p_DiedProtected, bool p_RestartStarted, std::string_view p_Scene);
+
+    struct Load {
+        DeathRestartLoad kind = DeathRestartLoad::None;
+        bool droppedRestore = false; // a write-back was pending for the mission that was left
+    };
+
+    // A scene load. Any but the death restart's own (DeathRestartLoad::SameMission)
+    // leaves the mission and forgets everything.
+    Load OnSceneLoad(std::string_view p_Scene, bool p_IsMission);
+
+    // eLoading_ScenePlaying. A death restart's mission never has its values kept,
+    // since they may be the death's.
+    DeathCpdStep OnPlaying(bool p_IsMission);
+
+    // The values read for DeathCpdStep::Keep.
+    void Keep(const KeptCpd& p_Kept);
+    const KeptCpd& Kept() const;
+
+    // A death restart's mission has not reached playing yet, and values were kept.
+    bool RestorePending() const;
+
+    // The attempt failed on its own (the failure gate ran unblocked), so a later
+    // restart must not undo it. True when there was a death to forget.
+    bool OnOwnFailure();
+
+    StaleFailWatch& StaleFail();
+
+private:
+    KeptCpd m_Kept;
+    // An earlier attempt ended in a death restart, and none has failed on its own since.
+    std::atomic<bool> m_DeathInSave = false;
+    bool m_RestorePending = false;
+    // From a death restart's scene clear until a scene reaches playing.
+    bool m_RestartUnderWay = false;
+    std::string m_RestartScene;
+    StaleFailWatch m_StaleFail;
 };
 
 // Whether a CpdSet drops the death restart's safehouse protection: outside the

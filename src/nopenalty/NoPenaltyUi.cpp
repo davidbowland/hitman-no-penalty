@@ -39,7 +39,7 @@ constexpr ImU32 kStripBody = IM_COL32(236, 236, 236, 255);
 
 constexpr const char* kShowdownTitle = "Showdown";
 constexpr const char* kShowdownBody =
-    "Dying or exiting early results in a campaign loss. Restart from the pause menu still works.";
+    "Dying or exiting early will fail the campaign. Restart from the pause menu still works.";
 
 constexpr const char* kSdkReleases = "https://github.com/OrfeasZ/ZHMModSDK/releases";
 
@@ -117,8 +117,8 @@ const std::array<NoPenalty::NpSetting, 17> NoPenalty::kNpSettings {{
     {"update_channel",
      nullptr,
      "Update channel",
-     "Stable: only full releases, which have had time to be tested. Beta: every change as soon as it's made, for "
-     "fixes and features sooner, with a little more risk.",
+     "Stable delivers full releases that have had time to be tested. Beta delivers every change as soon as it's "
+     "made: fixes and features arrive sooner, with a little more risk.",
      false,
      true,
      14,
@@ -141,76 +141,67 @@ const std::array<NoPenalty::NpSetting, 17> NoPenalty::kNpSettings {{
      NpSection::Updates,
      "check_for_updates"},
     {"freelancer_straight_to_safehouse", "Main menu", "Freelancer goes straight to the safehouse",
-     "Choosing Freelancer on the main menu takes you straight to the safehouse, without the Freelancer page (the "
-     "planning screen shows for a moment and starts by itself). Freelancer under Game Modes still opens the "
-     "Freelancer page, with its challenges and mastery.",
+     "Choosing Freelancer on the main menu loads the safehouse directly, skipping the Freelancer page. The "
+     "planning screen flashes by on the way. To see your challenges and mastery, open Freelancer from Game Modes "
+     "instead.",
      true, false, 1, &NoPenalty::m_QuickStart},
     // As the game's pause menu lists them: Restart above Exit.
     {"pause_restart", "Pause menu", "Show Restart",
-     "Adds the main game's Restart to the pause menu in Freelancer missions. It restarts the mission with no "
-     "penalty, and you keep the gear you carried in.",
+     "Brings the main game's Restart to the pause menu in Freelancer missions. Restarting costs nothing, and you "
+     "start over with the gear you brought. It works in showdowns.",
      true, false, 0, &NoPenalty::m_PauseRestart},
     {"auto_arm_exit", "Pause menu", "Exit is penalty-free",
-     "Choosing Exit in a Freelancer mission's pause menu leaves without the usual penalty. You keep your merces "
-     "and the gear you carried. A regular mission you leave this way stays playable: on your next safehouse visit "
-     "it is no longer marked as failed, it doesn't count as a failure, and you can play it again. That visit, the "
-     "game can't alert another of your missions or fail the campaign over this exit. If this mission's location "
-     "was alerted, it is taken off alert. Diana doesn't comment on the failure. The protection lasts for that one "
-     "safehouse visit. If you quit the game before it saves (it saves when you leave for a mission), the "
-     "protection carries over to your next game start. If a death ever triggers the same exit, that death is "
-     "penalty-free too. Warning: on an alerted mission, if taking the location off alert fails, the failure can "
-     "still end the whole campaign. Doesn't work in showdowns. Turned off, Exit works as in the base game.",
+     "Leave a mission from the pause menu and you keep your merces and gear. The mission doesn't count as failed, "
+     "so you can play it again, and no other mission goes on alert because you left.\n\n"
+     "Some of this happens on your next safehouse visit, even if you quit the game in between. If you left an "
+     "alerted mission, that visit also lifts the alert. In the rare case that it can't, you can still lose the "
+     "campaign.\n\n"
+     "Doesn't work in showdowns.",
      true, true, 2, &NoPenalty::m_AutoArmExit},
     {"keep_tools_on_hardcore_toggle", "Hardcore", "Keep your tools when you switch",
-     "Turning hardcore on or off at the safehouse no longer takes away your Freelancer tools. Aborting a campaign "
-     "still does, unless \"Keep tools and merces when aborting\" is on.",
-     true, true, 3, &NoPenalty::m_KeepToolsOnToggle},
+     "Switching hardcore mode on or off normally costs you every Freelancer tool you own. With this on, you keep "
+     "them. Aborting a campaign has its own setting: \"Keep tools and merces when aborting\".",
+     true, false, 3, &NoPenalty::m_KeepToolsOnToggle},
     {"auto_restart_on_hardcore_prestige_fail", "Hardcore", "Restart when the prestige objective fails",
-     "On hardcore, failing the prestige objective ends your campaign. With this on, the mission restarts instead, "
-     "so you can try again. It does nothing once you have chosen Exit. Normal campaigns are not affected. Doesn't "
-     "work in showdowns.",
+     "Failing the prestige objective on hardcore normally ends the campaign. With this on, the mission restarts "
+     "so you can try again. Doesn't work in showdowns.",
      true, true, 5, &NoPenalty::m_AutoRestartPrestige},
     {"auto_restart_on_death", "Mission", "Restart when 47 dies",
-     "When 47 dies in a Freelancer mission, the mission restarts right away so you can try again, and you keep "
-     "your gear and merces: the death doesn't count as a failure or use up a mission, and no other mission gets "
-     "alerted. The failed mark the game saves is cleared on your next safehouse visit, where Diana doesn't "
-     "comment on the failure and 47 doesn't wake up in the infirmary. It does nothing in the safehouse, or once "
-     "you have chosen the penalty-free exit. Doesn't work in showdowns.",
+     "When 47 dies, the mission restarts at once, and you keep your merces and gear. The death doesn't count as a "
+     "failure, use up a mission, or put another mission on alert. Doesn't work in showdowns.",
      true, true, 6, &NoPenalty::m_AutoRestartDeath},
     {"showdown_reminder", "Mission", "Remind me at a showdown",
-     "When a showdown mission starts, shows a reminder on the right of the screen for a few seconds: dying or "
-     "exiting early results in a campaign loss.",
-     true, true, 7, &NoPenalty::m_ShowdownReminder},
+     "When a showdown starts, a brief notice reminds you that dying or exiting early will fail the campaign.", true,
+     true, 7, &NoPenalty::m_ShowdownReminder},
     {"keep_on_abort_campaign", "Campaign", "Keep tools and merces when aborting",
-     "Aborting a Freelancer campaign at the safehouse no longer takes away your Freelancer tools or merces, so "
-     "aborting is free. The campaign still ends, and you can start a new one.",
-     true, true, 4, &NoPenalty::m_KeepOnAbort},
+     "Aborting a campaign at the safehouse normally costs you merces and all of your Freelancer tools. With this "
+     "on, you keep both and lose only your progress in that campaign.",
+     true, false, 4, &NoPenalty::m_KeepOnAbort},
     // The log switches: np::LogTopicKey's keys (NpLogTopics.h). The Logs section's, in alphabetical order of label.
     {"log_quick_start", nullptr, "Log: Freelancer shortcut",
-     "Writes how \"Freelancer goes straight to the safehouse\" was set up to the log file, for troubleshooting: "
-     "the menu file it changes, where the game loads that file from, and whether the server sends its own copy.",
+     "Logs how \"Freelancer goes straight to the safehouse\" was set up: which menu file it changes, where the "
+     "game loads that file from, and whether the server sends its own copy.",
      true, true, 16, nullptr, np::LogTopic::QuickStart, NpSection::Logs},
     {"log_restart", nullptr, "Log: mission restarts",
-     "Writes what happens when you use the pause menu's Restart, the restart after a failed "
-     "hardcore prestige objective, or the restart when 47 dies to the log file, for troubleshooting.",
+     "Logs every mission restart, whether you chose it from the pause menu, failed a hardcore prestige objective, "
+     "or died.",
      true, true, 10, nullptr, np::LogTopic::Restart, NpSection::Logs},
     {"log_exit", nullptr, "Log: penalty-free exit",
-     "Writes each step of the penalty-free exit to the log file, for troubleshooting: arming it, the penalties it "
-     "stops, the protection on your next safehouse visit, the alert it clears and the tools it keeps.",
+     "Logs each step of a penalty-free exit: when it takes hold, which penalties it blocks, how it protects your "
+     "next safehouse visit, which alert it lifts, and which tools it keeps.",
      true, true, 8, nullptr, np::LogTopic::Exit, NpSection::Logs},
     {"log_kept_items", nullptr, "Log: tools and merces kept",
-     "Writes how the hardcore switch and Abort Campaign keep your tools and merces to the log file, for "
-     "troubleshooting.",
-     true, true, 9, nullptr, np::LogTopic::KeptItems, NpSection::Logs},
+     "Logs how you keep your tools and merces when you switch hardcore mode or abort a campaign.", true, true, 9,
+     nullptr, np::LogTopic::KeptItems, NpSection::Logs},
     // The Testing tools section's, in alphabetical order of label; their ini keys are log_* like the others.
     {"log_game_events", nullptr, "Record game events",
-     "Writes the game signals, events, saves and menu pages NoPenalty watches to the log file. Most of the log's "
-     "lines come from this.",
+     "Logs the game signals, events, saves, and menu pages NoPenalty watches. While this is on, it accounts for "
+     "most of the log.",
      false, true, 11, nullptr, np::LogTopic::GameEvents, NpSection::Testing},
     {"log_tools", nullptr, "Record your Freelancer tool lists",
-     "Writes your Freelancer tool lists to the log file, for troubleshooting missing tools: as the server hands "
-     "them to the game at start, what each save adds or removes, and what the safehouse holds. Tools are named "
-     "once the game has named them in this session.",
+     "Logs your Freelancer tool lists, to help track down missing tools: what the server sends when the game "
+     "starts, what each save adds or removes, and what the safehouse holds. A tool is listed by name only once "
+     "the game has named it in this session.",
      false, true, 12, nullptr, np::LogTopic::Tools, NpSection::Testing},
 }};
 
@@ -484,8 +475,8 @@ bool NoPenalty::Fold(const char* p_Label, bool& p_Open) {
     return p_Open;
 }
 
-// Checkboxes saved to nopenalty.ini at once. Live settings apply at once; the others (pause_restart,
-// freelancer_straight_to_safehouse) at the next game start, since Init reads them before the package is built.
+// Checkboxes saved to nopenalty.ini at once. Live settings apply at once; the others, which change the menu package,
+// at the next game start, since Init reads them before the package is built.
 void NoPenalty::DrawSettingsSection() {
     // A heading, not a fold: this is the window's main content.
     ImGui::SeparatorText("Settings");
@@ -498,8 +489,7 @@ void NoPenalty::DrawSettingsSection() {
         ImGui::TextColored(kAmberColor, ICON_MD_WARNING_AMBER);
         const float s_Used = ImGui::GetItemRectSize().x + ImGui::GetStyle().ItemSpacing.x;
         ImGui::SameLine();
-        np::WrappedText("Showdowns: dying or exiting early results in a campaign loss.",
-                        std::max(p_Width - s_Used, 1.0f));
+        np::WrappedText("Showdowns: dying or exiting early will fail the campaign.", std::max(p_Width - s_Used, 1.0f));
     });
     DrawSettingRows(NpSection::Settings);
     ImGui::Spacing();
@@ -529,7 +519,7 @@ void NoPenalty::DrawTestingSection() {
 void NoPenalty::DrawSettingRows(NpSection p_Section) {
     const char* s_Group = nullptr;
 
-    // Whether the two start-up settings took (set in Init), shown under their own rows.
+    // Whether Restart and the Freelancer shortcut took (set in Init), shown under their own rows.
     std::string s_PauseRestart;
     std::string s_QuickStart;
 

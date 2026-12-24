@@ -4,11 +4,13 @@
 #include "Territory.h"
 #include "Watch.h"
 
+#include <algorithm>
 #include <array>
 #include <cctype>
 #include <charconv>
 #include <cmath>
 #include <system_error>
+#include <utility>
 
 namespace np {
 
@@ -137,17 +139,6 @@ std::span<const DeathCpdValue, kDeathCpdCount> DeathCpdValues() {
 
 bool DeathCpdNeedsRestore(std::optional<int32_t> p_Kept, std::optional<int32_t> p_Now) {
     return p_Kept && p_Now && *p_Kept != *p_Now;
-}
-
-DeathCpdStep DeathCpdAtPlaying(bool p_IsMission, bool p_RestorePending) {
-    if (p_RestorePending)
-        return p_IsMission ? DeathCpdStep::Restore : DeathCpdStep::Drop;
-
-    return p_IsMission ? DeathCpdStep::Keep : DeathCpdStep::None;
-}
-
-bool DeathCpdAtClear(const DeathClearInputs& p_Inputs) {
-    return (p_Inputs.diedProtected || p_Inputs.deathInSave) && p_Inputs.restartStarted && p_Inputs.haveKept;
 }
 
 namespace {
@@ -307,6 +298,80 @@ StaleFailPin StaleFailWatch::OnPin(uint64_t p_EntityId, uint32_t p_PinId) {
 
 StaleFailWatch::State StaleFailWatch::GetState() const {
     return m_State.load();
+}
+
+bool KeptCpd::Any() const {
+    const auto s_Read = [](const std::optional<int32_t>& p_Value) { return p_Value.has_value(); };
+    return std::any_of(death.begin(), death.end(), s_Read) || std::any_of(mission.begin(), mission.end(), s_Read);
+}
+
+DeathRestartTracker::Clear DeathRestartTracker::OnSceneClear(bool p_DiedProtected, bool p_RestartStarted,
+                                                             std::string_view p_Scene) {
+    Clear s_Clear;
+    s_Clear.isDeathRestart = p_RestartStarted && (p_DiedProtected || m_DeathInSave.load());
+    s_Clear.restore = s_Clear.isDeathRestart && m_Kept.Any();
+    m_RestartUnderWay = s_Clear.isDeathRestart;
+
+    if (!s_Clear.isDeathRestart) {
+        m_StaleFail.Off();
+        return s_Clear;
+    }
+
+    m_DeathInSave.store(true);
+    m_StaleFail.Arm();
+    m_RestorePending = s_Clear.restore;
+    m_RestartScene = p_Scene;
+    return s_Clear;
+}
+
+DeathRestartTracker::Load DeathRestartTracker::OnSceneLoad(std::string_view p_Scene, bool p_IsMission) {
+    // Taken as leaving the mission if the decision itself fails.
+    Load s_Load {m_RestartUnderWay ? DeathRestartLoad::Left : DeathRestartLoad::None, false};
+
+    try {
+        s_Load.kind = DecideDeathRestartLoad(m_RestartUnderWay, m_RestartScene, p_Scene, p_IsMission);
+    }
+    catch (...) {
+    }
+
+    if (s_Load.kind == DeathRestartLoad::SameMission)
+        return s_Load;
+
+    m_RestartUnderWay = false;
+    m_DeathInSave.store(false);
+    m_StaleFail.Off();
+    m_Kept = {};
+    s_Load.droppedRestore = std::exchange(m_RestorePending, false);
+    return s_Load;
+}
+
+DeathCpdStep DeathRestartTracker::OnPlaying(bool p_IsMission) {
+    const bool s_DeathRestart = std::exchange(m_RestartUnderWay, false);
+
+    if (std::exchange(m_RestorePending, false))
+        return p_IsMission ? DeathCpdStep::Restore : DeathCpdStep::Drop;
+
+    return p_IsMission && !s_DeathRestart ? DeathCpdStep::Keep : DeathCpdStep::None;
+}
+
+void DeathRestartTracker::Keep(const KeptCpd& p_Kept) {
+    m_Kept = p_Kept;
+}
+
+const KeptCpd& DeathRestartTracker::Kept() const {
+    return m_Kept;
+}
+
+bool DeathRestartTracker::RestorePending() const {
+    return m_RestorePending;
+}
+
+bool DeathRestartTracker::OnOwnFailure() {
+    return m_DeathInSave.exchange(false);
+}
+
+StaleFailWatch& DeathRestartTracker::StaleFail() {
+    return m_StaleFail;
 }
 
 bool RestartMarkSavedCleared(bool p_ForRestart, bool p_BitsSet, bool p_InSafehouse, std::optional<bool> p_MarkSaved) {

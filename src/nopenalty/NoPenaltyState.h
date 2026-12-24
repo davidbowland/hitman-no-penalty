@@ -32,30 +32,12 @@ struct DeathRestartState {
     std::atomic<bool> restartDone = false;
     std::atomic<bool> cpdWatch = false;
     std::atomic<uint32_t> restartEvent = 0;
-    // Game thread. The CPD values the death's failure resets (np::DeathCpdValues), read when a mission's
-    // attempt reaches playing and kept until a mission scene load that is not a death restart's own, so the
-    // first attempt's values survive the restart. restorePending: a death restart's scene clear wrote them
-    // back, and the restarted mission's activation and playing check them again.
-    std::array<std::optional<int32_t>, np::kDeathCpdCount> cpdKept {};
-    bool haveKept = false;
-    bool restorePending = false;
-    // The save may hold a death's values, so every restart of the mission writes the kept ones back. Set at a
-    // death restart's scene clear (game thread); reset when the mission is left (game thread) or a restarted
-    // attempt fails on its own (pin hooks, any thread).
-    std::atomic<bool> deathInSave = false;
-    // Game thread. From a death restart's scene clear until the next scene reaches playing, the restart is
-    // under way and restartScene is the restarted mission's scene resource. A load of that same mission in between
-    // is the restart's own (np::DecideDeathRestartLoad), not the mission being left.
-    bool restartUnderWay = false;
-    std::string restartScene;
-    // The mission brick's per-location values the death's failure sets (np::MissionCpdValues:
-    // Mild<Loc>_MissionFailed and _ClientReqsFailed), kept and written back with the ones above (game thread).
-    std::array<std::optional<int32_t>, np::kMissionCpdCount> missionCpdKept {};
+    // The kept CPD values and what lasts from one restart to the next.
+    np::DeathRestartTracker tracker;
     // While the restarted mission loads the death's stale failure mark, its payout HUD's "MissionFailed"
-    // OnTrue is blocked (pin hooks, event hook, scene hooks). staleFailBlocks counts the blocks since the last
-    // arm; missionCpdRestoreRequested asks the next frame update to write the mission values back once the mark
-    // has loaded.
-    np::StaleFailWatch staleFailWatch;
+    // OnTrue is blocked (np::StaleFailWatch). staleFailBlocks counts the blocks since the last arm;
+    // missionCpdRestoreRequested asks the next frame update to write the mission values back once the mark has
+    // loaded.
     std::atomic<uint32_t> staleFailBlocks = 0;
     std::atomic<bool> missionCpdRestoreRequested = false;
 };

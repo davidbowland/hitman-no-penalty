@@ -49,7 +49,8 @@ std::string_view SafehouseStartAccept();
 // replacement. Pure text edit; the caller checks IsVanillaDashboard first.
 std::optional<std::string> PatchDashboardJson(std::string_view p_Text);
 
-// Which chunk0 patch package holds the game's current dashboard.json.
+// Which chunk0 patch package holds the game's current version of a menu file
+// (dashboard.json or the Freelancer text file).
 struct MenuSource {
     bool ok = false;
     int patch = -1;     // the package to read it from, when ok
@@ -63,18 +64,19 @@ struct MenuSource {
 MenuSource DecideMenuSource(std::span<const PatchScan> p_Scans, int p_OwnPatch, std::string_view p_Name);
 
 // The menu files NoPenalty's package may hold.
-inline constexpr std::array<uint64_t, 2> kOwnMenuHashes = {kRestartJsonHash, kDashboardJsonHash};
+inline constexpr std::array<uint64_t, 3> kOwnMenuHashes = {kRestartJsonHash, kDashboardJsonHash, kDialogTextHash};
 
 // p_File is NoPenalty's package, any version: a version-1 patch package with no
-// deletions holding only restart.json (with FreelancerRestartClause()) and/or
-// dashboard.json (with SafehouseStartAccept() or an earlier version's start-contract-by-id action),
-// each of type JSON.
+// deletions holding only restart.json (with FreelancerRestartClause()), dashboard.json (with SafehouseStartAccept()
+// or an earlier version's start-contract-by-id action), both of type JSON, and the Freelancer text file
+// (IsPatchedDialogText, type LOCR), or some of them.
 bool IsOwnMenuRpkg(std::span<const uint8_t> p_File);
 
-// The package of the given menu files (hash, JSON text), in order.
+// The package of the given menu files, in order.
 struct MenuFile {
     uint64_t hash = 0;
-    std::string json;
+    std::string data;
+    std::string type = "JSON";
 };
 
 std::vector<uint8_t> MenuPackage(std::span<const MenuFile> p_Files);

@@ -19,6 +19,7 @@ set(SOURCES
     "${REPO_ROOT}/src/nopenalty/ItemLog.cpp"
     "${REPO_ROOT}/src/nopenalty/PauseRestart.cpp"
     "${REPO_ROOT}/src/nopenalty/QuickStart.cpp"
+    "${REPO_ROOT}/src/nopenalty/DialogText.cpp"
     "${REPO_ROOT}/src/nopenalty/Inflate.cpp"
     "${REPO_ROOT}/src/nopenalty/HardcoreToggle.cpp"
     "${REPO_ROOT}/src/nopenalty/PrestigeRestart.cpp"

@@ -2,6 +2,7 @@
 
 #include "BugReport.h"
 #include "DeathRestart.h"
+#include "DialogText.h"
 #include "ExitGuard.h"
 #include "PendingExit.h"
 #include "SafehouseArrival.h"
@@ -45,13 +46,16 @@
 class ZAchievementManagerSimple;
 class ZDynamicPageController;
 class ZHttpResultDynamicObject;
+class ZUIText;
 
 // The plugin. Each feature sits behind a [settings] key (kNpSettings):
 // - auto_arm_exit: the pause menu's Exit arms np::ExitGuard, which blocks the mission's penalties through its
-//   teardown and protects the next safehouse visit, surviving a game restart through np::PendingExit.
+//   teardown and protects the next safehouse visit, surviving a game restart through np::PendingExit. The
+//   pause menu's exit confirmations say so (ExitPrompt.h).
 // - auto_restart_on_death, auto_restart_on_hardcore_prestige_fail: restart the mission instead of failing it
 //   (DeathRestart.h, PrestigeRestart.h), with a notice that says why (RestartNotice.h).
-// - keep_tools_on_hardcore_toggle, keep_on_abort_campaign: np::HardcoreToggleGuard.
+// - keep_tools_on_hardcore_toggle, keep_on_abort_campaign: np::HardcoreToggleGuard. The safehouse's
+//   confirmations say so, through the mod's patch package (DialogText.h).
 // - pause_restart, freelancer_straight_to_safehouse: menu files in the mod's patch package (PauseRestart.h,
 //   QuickStart.h).
 // - showdown_reminder: the showdown notice (np::ScreenNotice, drawn in OnDrawUI).
@@ -101,6 +105,8 @@ private:
                           IPackageManager::SPartitionInfo* th, int32_t index, ZString partitionID,
                           IPackageManager::EPartitionType type, int32_t patchLevel);
     DECLARE_PLUGIN_DETOUR(NoPenalty, void, ZHttpResultDynamicObject_OnBufferReady, ZHttpResultDynamicObject* th);
+    DECLARE_PLUGIN_DETOUR(NoPenalty, bool, ZUIText_TryGetTextFromNameHash, ZUIText* th, int32 nNameHash,
+                          ZString& sResult, int32_t& outMarkupResult);
 
     // The overlay section a setting is shown in. Updates: the top of the Settings section, under the version and
     // above the showdown warning.
@@ -139,6 +145,10 @@ private:
     void LogRestartJsonResource(std::string_view p_Where);
     void LogDashboardJsonResource();
     void ScanHttpResponse(ZHttpResultDynamicObject* p_Result);
+    // The Freelancer text file with the safehouse's confirmations reworded (DialogText.h).
+    std::optional<np::MenuFile> PrepareDialogText(const std::vector<np::PatchScan>& p_Scans,
+                                                  const std::vector<std::filesystem::path>& p_Paths,
+                                                  const std::error_code& p_ListError);
     // Pause-menu Restart (PauseRestartGlue.cpp).
     void SetPauseRestartStatus(std::string p_Status);
     // Main menu Freelancer straight to the safehouse (QuickStartGlue.cpp).
@@ -428,6 +438,8 @@ private:
     // level chunk0 is raised to (0: none), set in Init before the partition detour can run.
     bool m_QuickStartChecked = false;
     std::atomic<int> m_PatchLevelTarget = 0;
+    // The settings the package's text file is changed for, set in Init.
+    np::DialogTextOptions m_DialogText;
     // Set in Init, read by the partition detour: the other chunk0 patch packages' numbers, and whether
     // MaxPatchLevel is enabled in mods.ini.
     std::vector<int> m_OtherChunk0Patches;

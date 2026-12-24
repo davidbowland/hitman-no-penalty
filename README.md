@@ -8,7 +8,7 @@ Keep your merces and gear after failing, quitting, or restarting. Restart any mi
 
 ## Features
 
-Turn each feature on or off in the in-game menu. The first two take effect after you restart the game.
+Turn each feature on or off in the in-game menu. The menu marks a change that needs a game restart.
 
 - Skip straight from the main menu to the safehouse
 - Restart from the pause menu
@@ -17,11 +17,11 @@ Turn each feature on or off in the in-game menu. The first two take effect after
 - Keep tools when switching hardcore mode on or off
 - Auto-restart when 47 dies
 - Auto-restart when a hardcore prestige objective fails
-- Showdown warning: dying or exiting still ends the campaign
+- Showdown warning: dying or exiting early will fail the campaign
 
-**Showdowns** still end your campaign if you die or exit early. Restart from the pause menu still works.
+**Showdowns** are the exception: dying or exiting early will fail the campaign. Restart from the pause menu still works.
 
-**Alerted missions** are risky to exit. NoPenalty clears the alert on your next safehouse visit. If that fails, your campaign can still end.
+**Alerted missions** carry a small risk when you exit. NoPenalty lifts the alert on your next safehouse visit, but in the rare case that it can't, you can still lose the campaign.
 
 ## Installation
 
@@ -39,7 +39,7 @@ NoPenalty checks for updates when the game starts. Install them with one click i
 
 ### Uninstalling
 
-1. Turn off **Show Restart** and **Freelancer goes straight to the safehouse**, then restart the game once. This removes the game package NoPenalty adds.
+1. Turn off **Show Restart**, **Freelancer goes straight to the safehouse**, **Keep your tools when you switch**, and **Keep tools and merces when aborting**, then restart the game once. This removes the game package NoPenalty adds.
 2. Turn NoPenalty off in the SDK's mod list, or delete `Retail/mods/NoPenalty.dll`.
 3. To also remove its settings and logs, delete every file in `Retail/mods` whose name starts with `NoPenalty`, in upper or lower case.
 

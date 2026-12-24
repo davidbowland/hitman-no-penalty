@@ -262,6 +262,10 @@ void NoPenalty::Init() {
             catch (...) {
             }
 
+            // Without the protection, the package's confirmations would promise what isn't kept.
+            m_PatchLevelTarget.store(0);
+            SetPauseRestartStatus("Not working: NoPenalty could not start (details in the log file).");
+            SetQuickStartStatus("Not working: NoPenalty could not start (details in the log file).");
             LogError("detours: installed [{}]; failed: {}; mod inactive this session", s_Installed, s_Failed);
             return;
         }
@@ -280,6 +284,7 @@ void NoPenalty::Init() {
         NP_INSTALL_DETOUR(ZAchievementManagerSimple_OnEventSent);
         NP_INSTALL_DETOUR(ZDynamicPageController_Expand);
         NP_INSTALL_DETOUR(ZDynamicPageController_HandleActionObject2);
+        NP_INSTALL_DETOUR(ZUIText_TryGetTextFromNameHash);
 
 #undef NP_INSTALL_DETOUR
 
@@ -351,22 +356,19 @@ DEFINE_PLUGIN_DETOUR(NoPenalty, bool, ZEntitySceneContext_LoadScene, ZEntityScen
         const std::string_view s_SceneView = parameters.m_SceneResource.ToStringView();
         const std::string_view s_Type = parameters.m_Type.ToStringView();
         // Whether this load is a death restart's own (the game's RestartLevel
-        // reloading the same mission on some maps; np::DecideDeathRestartLoad).
-        // Taken as leaving the mission if the decision itself fails.
+        // reloading the same mission on some maps; np::DeathRestartTracker). Any
+        // other load leaves the mission.
         bool s_IsMission = false;
-        np::DeathRestartLoad s_RestartLoad =
-            m_Death.restartUnderWay ? np::DeathRestartLoad::Left : np::DeathRestartLoad::None;
 
         try {
             s_IsMission = np::IsFreelancerMission(s_Type, s_SceneView);
-            s_RestartLoad =
-                np::DecideDeathRestartLoad(m_Death.restartUnderWay, m_Death.restartScene, s_SceneView, s_IsMission);
         }
         catch (...) {
-            // Keep the defaults above: the load counts as leaving the mission.
+            // Not a mission: the load counts as leaving it.
         }
 
-        const bool s_RestartReload = s_RestartLoad == np::DeathRestartLoad::SameMission;
+        const np::DeathRestartTracker::Load s_RestartLoad = m_Death.tracker.OnSceneLoad(s_SceneView, s_IsMission);
+        const bool s_RestartReload = s_RestartLoad.kind == np::DeathRestartLoad::SameMission;
 
         // The guard and the scene flags first, so a failed copy or log below
         // cannot leave them stale. This load ends a mission's teardown, except
@@ -382,11 +384,6 @@ DEFINE_PLUGIN_DETOUR(NoPenalty, bool, ZEntitySceneContext_LoadScene, ZEntityScen
         if (s_LeftProtectedVisit && s_ProtectedVisitSaved)
             DeletePendingExit("the protected safehouse visit was left after a save in it");
 
-        if (!s_RestartReload) {
-            m_Death.restartUnderWay = false;
-            m_Death.deathInSave.store(false);
-        }
-
         const std::optional<np::SceneTerritory> s_Territory =
             s_IsMission ? np::TerritoryFromScene(s_SceneView) : std::optional<np::SceneTerritory>();
 
@@ -397,16 +394,6 @@ DEFINE_PLUGIN_DETOUR(NoPenalty, bool, ZEntitySceneContext_LoadScene, ZEntityScen
             const bool s_Hot = s_Territory && s_Territory->hot;
             m_ExitGuard.SetMissionTerritory(s_Hot ? np::kNoUnalert : s_Index);
             m_Exit.missionHotTerritory.store(s_Hot ? s_Index : -1);
-
-            // A new mission: its own values are kept when it plays. A death
-            // restart's reload of its mission is not one: the first attempt's
-            // values stay (the restarted mission would read the death's), as
-            // through a restart with no load.
-            if (!s_RestartReload) {
-                m_Death.cpdKept = {};
-                m_Death.missionCpdKept = {};
-                m_Death.haveKept = false;
-            }
 
             std::lock_guard s_Lock(m_Tools.mutex);
             m_Tools.list.OnMissionLoad();
@@ -435,15 +422,14 @@ DEFINE_PLUGIN_DETOUR(NoPenalty, bool, ZEntitySceneContext_LoadScene, ZEntityScen
             LogTo(np::LogTopic::Restart,
                   "death restart: load of {} after the restart's scene clear: {}; write-back {}, "
                   "stale-fail watch {}",
-                  s_SceneView, np::DeathRestartLoadText(s_RestartLoad),
-                  m_Death.restorePending ? "pending" : "none kept",
-                  m_Death.staleFailWatch.GetState() == np::StaleFailWatch::State::Armed ? "armed" : "not armed");
+                  s_SceneView, np::DeathRestartLoadText(s_RestartLoad.kind),
+                  m_Death.tracker.RestorePending() ? "pending" : "none kept",
+                  m_Death.tracker.StaleFail().GetState() == np::StaleFailWatch::State::Armed ? "armed" : "not armed");
         }
         else {
             m_Death.cpdWatch.store(false);
-            m_Death.staleFailWatch.Off();
 
-            if (std::exchange(m_Death.restorePending, false))
+            if (s_RestartLoad.droppedRestore)
                 LogTo(np::LogTopic::Restart,
                       "death restart: {} ({}); the CPD check for the restarted mission is dropped",
                       np::DeathRestartLoadText(np::DeathRestartLoad::Left), s_SceneView);
@@ -548,33 +534,21 @@ DEFINE_PLUGIN_DETOUR(NoPenalty, void, ZEntitySceneContext_ClearScene, ZEntitySce
         if (s_RestartEvent)
             m_Probe.contractEndAtMs.store(0);
 
-        // A death restart's clear: the kept CPD values are written back over the
-        // death's below, before the scene goes (np::DeathCpdAtClear). After the death, the
-        // pause menu's Restart counts too, in case the mod's did not work. So does
-        // any restart of a later attempt, which loads the death's values from the save.
-        np::DeathClearInputs s_Clear {
-            .diedProtected = m_Death.isProtected.load(),
-            .restartStarted = m_RestartSentAtMs.load() != 0 || s_RestartEvent,
-            .haveKept = m_Death.haveKept,
-            .deathInSave = m_Death.deathInSave.load(),
-        };
-        const bool s_DeathCpdRestore = np::DeathCpdAtClear(s_Clear);
-        // Any death restart's clear, whether or not values were kept: the restarted mission will load the
-        // death's failure mark (np::StaleFailWatch). Any other clear ends a watch. Until a scene reaches playing,
-        // the restart is under way and a load of the same mission is its own (on some maps RestartLevel reloads
-        // the scene; np::DecideDeathRestartLoad).
-        s_Clear.haveKept = true;
-        const bool s_DeathRestartClear = np::DeathCpdAtClear(s_Clear);
-        m_Death.restartUnderWay = s_DeathRestartClear;
+        // A death restart's clear (np::DeathRestartTracker): the kept CPD values are written back over the death's
+        // below, before the scene goes. After the death, the pause menu's Restart counts too, in case the mod's did
+        // not work.
+        std::string s_ClearedScene;
+        {
+            std::lock_guard s_Lock(m_SnapshotMutex);
+            s_ClearedScene = m_Snapshot.scene;
+        }
 
-        if (s_DeathRestartClear) {
-            m_Death.deathInSave.store(true);
+        const bool s_DiedProtected = m_Death.isProtected.load();
+        const np::DeathRestartTracker::Clear s_DeathClear = m_Death.tracker.OnSceneClear(
+            s_DiedProtected, m_RestartSentAtMs.load() != 0 || s_RestartEvent, s_ClearedScene);
+
+        if (s_DeathClear.isDeathRestart)
             m_Death.staleFailBlocks.store(0);
-            m_Death.staleFailWatch.Arm();
-        }
-        else {
-            m_Death.staleFailWatch.Off();
-        }
 
         m_Death.missionCpdRestoreRequested.store(false);
         m_PrestigeRestartDone.store(false);
@@ -610,27 +584,19 @@ DEFINE_PLUGIN_DETOUR(NoPenalty, void, ZEntitySceneContext_ClearScene, ZEntitySce
             LogMissionFlags("mission scene clear");
 
         // The mission brick is still loaded here (the flags above read it).
-        if (s_DeathCpdRestore) {
-            m_Death.restorePending = true;
+        if (s_DeathClear.restore)
             RestoreDeathCpd("the death restart's scene clear");
-        }
 
-        if (s_DeathRestartClear) {
-            if (!s_Clear.diedProtected)
+        if (s_DeathClear.isDeathRestart) {
+            if (!s_DiedProtected)
                 LogTo(np::LogTopic::Restart,
                       "death restart: 47 did not die in this attempt, but the save may still hold an earlier "
                       "attempt's death: handled as a death restart");
 
-            {
-                std::lock_guard s_Lock(m_SnapshotMutex);
-                m_Death.restartScene = m_Snapshot.scene;
-            }
-
             LogTo(np::LogTopic::Restart,
                   "death restart: stale-fail watch armed ({:016x} OnTrue blocked until the restarted "
                   "mission's clock runs); restart scene {}",
-                  np::kPayoutFailedChanged,
-                  m_Death.restartScene.empty() ? std::string("<no scene>") : m_Death.restartScene);
+                  np::kPayoutFailedChanged, s_ClearedScene.empty() ? std::string("<no scene>") : s_ClearedScene);
         }
 
         if (s_WasSafehouse)
@@ -668,7 +634,7 @@ DEFINE_PLUGIN_DETOUR(NoPenalty, void, ZEntitySceneContext_SetLoadingStage, ZEnti
         SendQueuedIncrements("loading stage");
 
         if (stage == ESceneLoadingStage::eLoading_SceneStarted)
-            m_Death.staleFailWatch.OnSceneStarted();
+            m_Death.tracker.StaleFail().OnSceneStarted();
 
         if (stage == ESceneLoadingStage::eLoading_SceneStarted && th) {
             LogLoadedBricks(th);
@@ -676,7 +642,7 @@ DEFINE_PLUGIN_DETOUR(NoPenalty, void, ZEntitySceneContext_SetLoadingStage, ZEnti
         else if (stage == ESceneLoadingStage::eLoading_SceneDeleted && m_MissionOrTeardown.load()) {
             LogMissionBricksListed("mission teardown eLoading_SceneDeleted");
         }
-        else if (stage == ESceneLoadingStage::eLoading_SceneActivated && m_Death.restorePending &&
+        else if (stage == ESceneLoadingStage::eLoading_SceneActivated && m_Death.tracker.RestorePending() &&
                  m_MissionOrTeardown.load()) {
             // The restarted mission's bricks are loaded and activated (with or
             // without a scene load), before its mission brick's CPD loads and
@@ -687,9 +653,6 @@ DEFINE_PLUGIN_DETOUR(NoPenalty, void, ZEntitySceneContext_SetLoadingStage, ZEnti
         else if (stage == ESceneLoadingStage::eLoading_ScenePlaying) {
             UpdateSnapshot([](OverlaySnapshot& p_Snapshot) { p_Snapshot.isPlaying = true; });
             m_Death.cpdWatch.store(false);
-            // The death restart (with or without a scene load) is over: the
-            // next load is never its own.
-            m_Death.restartUnderWay = false;
             OnScenePlaying();
 
             if (m_IsSafehouse.load())
@@ -741,8 +704,8 @@ DEFINE_PLUGIN_DETOUR(NoPenalty, void, ZAchievementManagerSimple_OnEventSent, ZAc
                   s_Read.found ? "read directly" : "unreadable, using JSON");
 
         // Armed covers the switch to Live in the same scene start.
-        const bool s_ClockWatched = m_Death.staleFailWatch.GetState() != np::StaleFailWatch::State::Off &&
-                                    m_Death.staleFailWatch.GetState() != np::StaleFailWatch::State::Ended;
+        const bool s_ClockWatched = m_Death.tracker.StaleFail().GetState() != np::StaleFailWatch::State::Off &&
+                                    m_Death.tracker.StaleFail().GetState() != np::StaleFailWatch::State::Ended;
         const std::string_view s_ReadName = s_Read.found ? std::string_view(s_Read.text) : std::string_view();
         // The Tools topic reads the events that may name items (np::ItemNameEvent).
         const bool s_ItemNames = np::LogTopicOn(np::LogTopic::Tools) && np::ItemNameEvent(s_ReadName);
@@ -835,8 +798,8 @@ DEFINE_PLUGIN_DETOUR(NoPenalty, void, ZAchievementManagerSimple_OnEventSent, ZAc
 
         // The restarted mission's clock runs: a failure from now on is its
         // own (np::StaleFailWatch).
-        if (m_Death.staleFailWatch.GetState() == np::StaleFailWatch::State::Live &&
-            m_Death.staleFailWatch.OnEvent(np::EventClockStarted(s_Text)))
+        if (m_Death.tracker.StaleFail().GetState() == np::StaleFailWatch::State::Live &&
+            m_Death.tracker.StaleFail().OnEvent(np::EventClockStarted(s_Text)))
             LogTo(np::LogTopic::Restart,
                   "death restart: the restarted mission's clock runs (event #{} {}); payout HUD "
                   "\"MissionFailed\" OnTrue blocked {} time(s){}",
