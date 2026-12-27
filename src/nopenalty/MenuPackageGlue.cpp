@@ -212,7 +212,7 @@ void NoPenalty::InstallPauseRestartUnguarded() {
     };
 
     if (!m_PauseRestart && !m_QuickStart && !m_DialogText.Any()) {
-        s_RemoveOwn("every setting that changes a menu file is false");
+        s_RemoveOwn("every setting that needs it is false");
         LogTo(np::LogTopic::Restart, "pause restart: off");
         SetPauseRestartStatus("");
         PrepareQuickStart(s_Runtime, {}, {}, {}); // only sets its status
