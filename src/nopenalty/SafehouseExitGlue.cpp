@@ -250,8 +250,7 @@ void NoPenalty::InstallSafehouseExitUnguarded() {
         LogTo(kTopic, "safehouse exit: {} also changes replan.json and loads after NoPenalty's", OwnFileName(s_Number));
 
     SetSafehouseExitStatus(
-        s_Overriders.empty() ? ""
-                             : "Another mod may replace this part of the pause menu and hide Exit to Safehouse.");
+        s_Overriders.empty() ? "" : "Another mod may replace this part of the pause menu and hide Exit to Safehouse.");
 
     const bool s_MenuPackageInstalled = m_PatchLevelTarget.load() == np::kPauseRestartPatch;
     std::vector<int> s_Others = np::OtherPatchesForSafehouseExit(s_Change.scans, s_MenuPackageInstalled);
@@ -279,7 +278,7 @@ void NoPenalty::LogReplanJsonResource(std::string_view p_Where) {
     pkg::ResourceChainOut s_Out {};
 
     if (const DWORD s_Code = pkg::SafeResourceChain(np::kReplanJsonHash, &s_Out)) {
-        npglue::LogFaultOnce(m_LoggedResourceFault, "safehouse exit: reading replan.json's resource entry", s_Code);
+        npglue::LogFaultOnce(m_LoggedReplanFault, "safehouse exit: reading replan.json's resource entry", s_Code);
         return;
     }
 
@@ -305,8 +304,8 @@ void NoPenalty::LogReplanJsonResource(std::string_view p_Where) {
     });
 
     bool s_Ours = false;
-    const std::string s_Chain = npglue::ResourceChainText("replan.json", np::kReplanJsonHash, s_Out,
-                                                          np::kSafehouseExitPatch, &s_Ours);
+    const std::string s_Chain =
+        npglue::ResourceChainText("replan.json", np::kReplanJsonHash, s_Out, np::kSafehouseExitPatch, &s_Ours);
 
     // An error only when this check found the failure; it stays for the session.
     if (s_Changed && !s_Status.empty())

@@ -423,29 +423,6 @@ TEST_CASE("safehouse exit: where the current replan.json comes from") {
     CHECK(s_None.reason.find("holds replan.json") != std::string::npos);
 }
 
-TEST_CASE("safehouse exit: the raise to 291 never mounts a 290 the game leaves out") {
-    using Outcome = pkg::RaiseDecision::Outcome;
-    const auto s_Raise = [](int p_Level, const std::vector<int>& p_Others) {
-        return pkg::DecideRaise(0, p_Level, 0, np::kSafehouseExitPatch, p_Others, false);
-    };
-
-    // NoPenalty's own 290 is not in the list; patch300 stays unmounted.
-    pkg::RaiseDecision s_Decision = s_Raise(4, {1, 2, 3, 4, 300});
-    CHECK(s_Decision.outcome == Outcome::Raised);
-    CHECK(s_Decision.level == 291);
-
-    // A 290 that is not NoPenalty's is.
-    s_Decision = s_Raise(4, {1, 2, 3, 4, 290, 300});
-    CHECK(s_Decision.outcome == Outcome::WouldUnlock);
-    CHECK(s_Decision.level == 4);
-    CHECK(s_Decision.unlocked == std::vector<int> {290});
-
-    // Unless the game's own level mounts it already.
-    s_Decision = s_Raise(290, {1, 2, 3, 4, 290, 300});
-    CHECK(s_Decision.outcome == Outcome::Raised);
-    CHECK(s_Decision.level == 291);
-}
-
 TEST_CASE("safehouse exit: every package on disk but the mod's own can stop the raise to 291") {
     using Outcome = pkg::RaiseDecision::Outcome;
     const auto s_Raise = [](int p_Level, const std::vector<np::PatchScan>& p_OnDisk, bool p_MenuPackageInstalled) {
@@ -457,7 +434,12 @@ TEST_CASE("safehouse exit: every package on disk but the mod's own can stop the 
     const std::vector<np::PatchScan> s_Usual {Scan(1, false), Scan(4, true), Scan(290, false), Scan(291, true),
                                               Scan(300, true)};
     CHECK(s_Raise(4, s_Usual, true).outcome == Outcome::Raised);
+    CHECK(s_Raise(4, s_Usual, true).level == 291);
+
+    // A 290 that is not NoPenalty's stops it, unless the game's own level
+    // already mounts it.
     CHECK(s_Raise(4, s_Usual, false).unlocked == std::vector<int> {290});
+    CHECK(s_Raise(4, s_Usual, false).level == 4);
     CHECK(s_Raise(290, s_Usual, false).outcome == Outcome::Raised);
 
     // Without a 290, nothing stops it.

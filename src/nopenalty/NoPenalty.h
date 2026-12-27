@@ -482,6 +482,7 @@ private:
     std::atomic<uint64_t> m_HttpLines = 0;
     std::atomic<bool> m_LoggedHttpFault = false;
     std::atomic<bool> m_LoggedResourceFault = false;
+    std::atomic<bool> m_LoggedReplanFault = false; // LogReplanJsonResource
     // A restart's events up to the next ContractStart, for the log (event hook, TrackRestartEvent).
     struct RestartWatch {
         bool active = false;

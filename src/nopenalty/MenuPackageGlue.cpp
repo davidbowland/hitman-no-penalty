@@ -506,9 +506,9 @@ DEFINE_PLUGIN_DETOUR(NoPenalty, void*, IPackageManager_SPartitionInfo_SPartition
                 s_Note = fmt::format(" (not raised to {}: that would also mount {}, which the game's own level "
                                      "leaves out; NoPenalty's package is not mounted)",
                                      s_Target, s_Names);
-                const std::string s_Status = "Not working: turning it on would also load other mods' packages (" +
-                                             s_Names +
-                                             "), so the pause menu was left as it is (details in the log file).";
+                const std::string s_Status =
+                    "Not working: turning it on would also load packages the game leaves out (" + s_Names +
+                    "), so the pause menu was left as it is (details in the log file).";
 
                 if (InstalledMenuFile(np::kRestartJsonHash))
                     SetPauseRestartStatus(s_Status);
