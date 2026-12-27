@@ -114,7 +114,8 @@ const std::array<NoPenalty::NpSetting, 17> NoPenalty::kNpSettings {{
      "Check for updates",
      "Each time the game starts (and when you turn this on), NoPenalty asks GitHub whether a newer version is out. "
      "If one is, it tells you on your first safehouse visit and at the top of this window, where you can install "
-     "it. Nothing is downloaded unless you choose to update or turn on \"Install updates automatically\".",
+     "it. Nothing is downloaded unless you choose to update, turn on \"Install updates automatically\", or switch "
+     "from Beta to Stable.",
      true,
      true,
      13,
@@ -125,7 +126,8 @@ const std::array<NoPenalty::NpSetting, 17> NoPenalty::kNpSettings {{
      nullptr,
      "Update channel",
      "Stable delivers full releases that have had time to be tested. Beta delivers every change as soon as it's "
-     "made: fixes and features arrive sooner, with a little more risk.",
+     "made: fixes and features arrive sooner, with a little more risk. Switching from Beta to Stable downloads and "
+     "installs the newest stable release if your version is newer. It runs from the next game start.",
      false,
      true,
      14,
