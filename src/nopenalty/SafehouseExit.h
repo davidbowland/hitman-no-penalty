@@ -18,7 +18,7 @@
 // between Restart and Exit Mission and which is empty in Freelancer. The mod
 // writes its copy to a package of its own, Runtime/chunk0patch<kSafehouseExitPatch>.rpkg,
 // and only when the game's file is byte for byte the one the mod was built
-// against. Pure logic.
+// against. Pure logic; SafehouseExitGlue.cpp does the file and engine parts.
 namespace np {
 
 // The package's patch number: above the other menu package
@@ -49,6 +49,13 @@ bool IsOwnSafehouseExitRpkg(std::span<const uint8_t> p_File);
 // replan.json, ascending: if the game mounts one, it wins over the mod's.
 std::vector<int> ReplanOverriders(std::span<const PatchScan> p_Scans);
 
+// The packages a raise to kSafehouseExitPatch must not newly mount, from the
+// scans of every chunk0 patch on disk: all but the mod's own, which are
+// kSafehouseExitPatch and, when p_MenuPackageInstalled (NoPenalty installed it
+// this session), kPauseRestartPatch. Without that, a kPauseRestartPatch
+// package is another mod's or a leftover.
+std::vector<int> OtherPatchesForSafehouseExit(std::span<const PatchScan> p_Scans, bool p_MenuPackageInstalled);
+
 // Whose version of a menu file the game uses.
 enum class MountedMenuFile : uint8_t {
     Own,        // the mod's package
@@ -59,6 +66,11 @@ enum class MountedMenuFile : uint8_t {
 // p_Packages are the mounted packages the file's resource chain names, in any
 // order, with or without a folder ("../runtime//chunk0patch290.rpkg").
 MountedMenuFile MountedAs(std::span<const std::string_view> p_Packages, int p_OwnPatch);
+
+// The setting's status line once p_Mounted is known, from the one shown so far:
+// empty when the item works. A "Not working" line is kept: it has the more
+// exact reason.
+std::string SafehouseExitStatus(std::string_view p_Current, MountedMenuFile p_Mounted);
 
 // A server response lists replan.json. If that is the blob diff list, the game
 // uses the server's copy, masking the change.

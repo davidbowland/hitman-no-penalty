@@ -2,9 +2,10 @@
 // (PauseRestartGlue.cpp), the main menu's Freelancer tile
 // (QuickStartGlue.cpp) and the safehouse's confirmations (DialogText.h):
 // writing the package with restart.json, dashboard.json and the Freelancer
-// text file, the patch-level detour that makes the game mount it, which
-// package each menu file resolves to, and the log-only scan of server
-// responses.
+// text file, and which package each of the two menu files resolves to. Also
+// what it shares with the Exit to Safehouse package (SafehouseExitGlue.cpp):
+// the patch-level detour that makes the game mount them and the log-only scan
+// of server responses.
 #include "NoPenalty.h"
 #include "NoPenaltyInternal.h"
 
@@ -16,6 +17,7 @@
 #include "PatchPackageGlue.h"
 #include "PauseRestart.h"
 #include "QuickStart.h"
+#include "SafehouseExit.h"
 #include "Text.h"
 
 #include <Hooks.h>
@@ -37,6 +39,8 @@
 using np::LogError;
 using npglue::GuardedHook;
 using npglue::LogFaultOnce;
+using npglue::OwnFileName;
+using npglue::ResourceChainText;
 
 namespace {
 
@@ -49,10 +53,6 @@ constexpr uint64_t kMaxHttpScanBytes = 4ull << 20; // larger responses are not s
 constexpr size_t kMaxHttpTextBytes = 16ull << 20;  // decompressed
 constexpr uint64_t kHttpSummaryLines = 40;         // responses logged even without menu paths
 constexpr uint64_t kMaxHttpLines = 500;            // per session, all http lines
-
-std::string OwnFileName() {
-    return "chunk0patch" + std::to_string(np::kPauseRestartPatch) + ".rpkg";
-}
 
 using pkg::RuntimeFolder;
 using pkg::WriteFileAtomically;
@@ -93,19 +93,23 @@ DWORD SafeCopyBytes(void* p_To, const void* p_From, size_t p_Size) {
     return np::Guarded<&CopyBytes>(&s_Args);
 }
 
-using pkg::ResourceHop;
+// Quick start lines go to the QuickStart topic, as in QuickStartGlue.cpp.
+constexpr np::LogTopic kQuickStartTopic = np::LogTopic::QuickStart;
 
-// A menu file's resource chain for the log: "<name> <hash>[ (found by scanning
-// the resource table)]: <hops>; NoPenalty's package is[ not] in the chain".
-// *p_Ours: NoPenalty's package is in the chain.
-std::string ResourceChainText(std::string_view p_Name, uint64_t p_Hash, const pkg::ResourceChainOut& p_Out,
-                              bool* p_Ours) {
+} // namespace
+
+std::string npglue::OwnFileName(int p_Patch) {
+    return "chunk0patch" + std::to_string(p_Patch) + ".rpkg";
+}
+
+std::string npglue::ResourceChainText(std::string_view p_Name, uint64_t p_Hash, const pkg::ResourceChainOut& p_Out,
+                                      int p_OwnPatch, bool* p_Ours) {
     std::string s_Hops;
-    const std::string s_OwnName = OwnFileName();
+    const std::string s_OwnName = OwnFileName(p_OwnPatch);
     *p_Ours = false;
 
     for (int i = 0; i < p_Out.hops; ++i) {
-        const ResourceHop& s_Hop = p_Out.hop[i];
+        const pkg::ResourceHop& s_Hop = p_Out.hop[i];
         const std::string_view s_Package = s_Hop.package;
         *p_Ours |= pkg::PackageNameEndsWith(s_Package, s_OwnName);
         s_Hops += fmt::format("{}#{} package {} \"{}\" status {} size {}", i == 0 ? "" : " -> newer ", s_Hop.index,
@@ -117,10 +121,18 @@ std::string ResourceChainText(std::string_view p_Name, uint64_t p_Hash, const pk
                        *p_Ours ? "is in the chain" : "is not in the chain");
 }
 
-// Quick start lines go to the QuickStart topic, as in QuickStartGlue.cpp.
-constexpr np::LogTopic kQuickStartTopic = np::LogTopic::QuickStart;
+bool npglue::MaxPatchLevelEnabled(const fs::path& p_Runtime) {
+    bool s_IniRead = false;
+    const std::vector<uint8_t> s_ModsIni =
+        pkg::ReadFileBytes(p_Runtime.parent_path() / "Retail" / "mods.ini", &s_IniRead);
+    return s_IniRead &&
+           pkg::IniHasSection(std::string_view(reinterpret_cast<const char*>(s_ModsIni.data()), s_ModsIni.size()),
+                              "maxpatchlevel");
+}
 
-} // namespace
+bool NoPenalty::InstalledMenuFile(uint64_t p_Hash) const {
+    return std::ranges::find(m_InstalledMenuFiles, p_Hash) != m_InstalledMenuFiles.end();
+}
 
 // Init. A failure in InstallPauseRestartUnguarded turns off only the menu
 // changes, never the rest of NoPenalty.
@@ -137,14 +149,15 @@ void NoPenalty::InstallPauseRestart() {
     }
 
     m_PatchLevelTarget.store(0);
+    m_InstalledMenuFiles.clear();
     SetPauseRestartStatus("Not working: it could not be set up (details in the log file).");
     SetQuickStartStatus("Not working: it could not be set up (details in the log file).");
 }
 
 // Init, before the game mounts its packages: writes (or removes) the mod's
 // patch package in Runtime and sets the patch level the partition detour
-// raises chunk0 to. The package holds every menu file NoPenalty changes:
-// restart.json (pause_restart), dashboard.json
+// raises chunk0 to. The package holds every menu file NoPenalty changes but
+// replan.json (InstallSafehouseExit): restart.json (pause_restart), dashboard.json
 // (freelancer_straight_to_safehouse, PrepareQuickStart) and the Freelancer
 // text file (keep_on_abort_campaign, keep_tools_on_hardcore_toggle,
 // PrepareDialogText). Every outcome is logged; the first two files' are also
@@ -161,7 +174,7 @@ void NoPenalty::InstallPauseRestartUnguarded() {
         return;
     }
 
-    const fs::path s_Own = s_Runtime / OwnFileName();
+    const fs::path s_Own = s_Runtime / OwnFileName(np::kPauseRestartPatch);
     std::error_code s_Error;
 
     if (!fs::exists(s_Runtime / "chunk0.rpkg", s_Error)) {
@@ -371,16 +384,13 @@ void NoPenalty::InstallPauseRestartUnguarded() {
 
     // With MaxPatchLevel enabled (it raises every partition to 1000), the
     // detour leaves the patch level to it.
-    bool s_IniRead = false;
-    const std::vector<uint8_t> s_ModsIni =
-        pkg::ReadFileBytes(s_Runtime.parent_path() / "Retail" / "mods.ini", &s_IniRead);
-    m_MaxPatchLevelEnabled =
-        s_IniRead &&
-        pkg::IniHasSection(std::string_view(reinterpret_cast<const char*>(s_ModsIni.data()), s_ModsIni.size()),
-                           "maxpatchlevel");
+    m_MaxPatchLevelEnabled = npglue::MaxPatchLevelEnabled(s_Runtime);
 
     if (m_MaxPatchLevelEnabled)
         LogTo(np::LogTopic::Restart, "pause restart: MaxPatchLevel is enabled in mods.ini");
+
+    for (const np::MenuFile& s_File : s_Files)
+        m_InstalledMenuFiles.push_back(s_File.hash);
 
     m_PatchLevelTarget.store(np::kPauseRestartPatch);
     LogTo(np::LogTopic::Restart, "pause restart: chunk0 patch level target {}", np::kPauseRestartPatch);
@@ -454,13 +464,14 @@ std::optional<np::MenuFile> NoPenalty::PrepareDialogText(const std::vector<np::P
 }
 
 // Runs for every partition (chunk) the game creates, before its packages are
-// mounted. Raises only chunk0's patch level, only when the mod's package was
+// mounted. Raises only chunk0's patch level, only when a package of the mod's was
 // installed and the level is lower; each partition is logged.
 DEFINE_PLUGIN_DETOUR(NoPenalty, void*, IPackageManager_SPartitionInfo_SPartitionInfo,
                      IPackageManager::SPartitionInfo* th, int32_t index, ZString partitionID,
                      IPackageManager::EPartitionType type, int32_t patchLevel) {
-    // Off: inert (InstallPauseRestart only removed the mod's own package).
-    if (!m_PauseRestart && !m_QuickStart && !m_DialogText.Any())
+    // Off: inert (InstallPauseRestart and InstallSafehouseExit only removed the
+    // mod's own packages).
+    if (!m_PauseRestart && !m_QuickStart && !m_DialogText.Any() && !m_SafehouseExit)
         return HookResult<void*>(HookAction::Continue());
 
     int32_t s_Level = patchLevel;
@@ -495,12 +506,24 @@ DEFINE_PLUGIN_DETOUR(NoPenalty, void*, IPackageManager_SPartitionInfo_SPartition
                 s_Note = fmt::format(" (not raised to {}: that would also mount {}, which the game's own level "
                                      "leaves out; NoPenalty's package is not mounted)",
                                      s_Target, s_Names);
-                SetPauseRestartStatus("Not working: turning it on would also load other mods' packages (" + s_Names +
-                                      "), so the pause menu was left as it is (details in the log file).");
+                const std::string s_Status = "Not working: turning it on would also load other mods' packages (" +
+                                             s_Names +
+                                             "), so the pause menu was left as it is (details in the log file).";
+
+                if (InstalledMenuFile(np::kRestartJsonHash))
+                    SetPauseRestartStatus(s_Status);
+
+                if (InstalledMenuFile(np::kReplanJsonHash)) {
+                    LogError(
+                        "safehouse exit: not mounted: raising chunk0 from patch level {} to {} would also mount {}",
+                        patchLevel, s_Target, s_Names);
+                    SetSafehouseExitStatus(s_Status);
+                }
+
                 break;
             }
             case pkg::RaiseDecision::Outcome::Raised:
-                s_Note = fmt::format(" -> {} (to mount NoPenalty's {})", s_Level, OwnFileName());
+                s_Note = fmt::format(" -> {} (to mount NoPenalty's {})", s_Level, OwnFileName(s_Target));
                 break;
         }
 
@@ -555,9 +578,9 @@ void NoPenalty::LogRestartJsonResource(std::string_view p_Where) {
 
     bool s_Ours = false;
     LogTo(np::LogTopic::Restart, "pause restart ({}): {}", p_Where,
-          ResourceChainText("restart.json", np::kRestartJsonHash, s_Out, &s_Ours));
+          ResourceChainText("restart.json", np::kRestartJsonHash, s_Out, np::kPauseRestartPatch, &s_Ours));
 
-    if (!s_Ours && m_PatchLevelTarget.load() > 0)
+    if (!s_Ours && InstalledMenuFile(np::kRestartJsonHash))
         SetPauseRestartStatus("Not working: NoPenalty's package was not mounted (details in the log file).");
 }
 
@@ -584,16 +607,16 @@ void NoPenalty::LogDashboardJsonResource() {
 
     bool s_Ours = false;
     LogTo(kQuickStartTopic, "quick start: {}",
-          ResourceChainText("dashboard.json", np::kDashboardJsonHash, s_Out, &s_Ours));
+          ResourceChainText("dashboard.json", np::kDashboardJsonHash, s_Out, np::kPauseRestartPatch, &s_Ours));
 
-    if (!s_Ours && m_PatchLevelTarget.load() > 0)
+    if (!s_Ours && InstalledMenuFile(np::kDashboardJsonHash))
         SetQuickStartStatus("Not working: NoPenalty's package was not mounted (details in the log file).");
 }
 
 DEFINE_PLUGIN_DETOUR(NoPenalty, void, ZHttpResultDynamicObject_OnBufferReady, ZHttpResultDynamicObject* th) {
     (void)p_Hook; // declared by DEFINE_PLUGIN_DETOUR
     GuardedHook("http hook", [&] {
-        if (th && (m_PauseRestart || m_QuickStart || np::LogTopicOn(np::LogTopic::Tools)))
+        if (th && (m_PauseRestart || m_QuickStart || m_SafehouseExit || np::LogTopicOn(np::LogTopic::Tools)))
             ScanHttpResponse(th);
     });
 
@@ -603,12 +626,14 @@ DEFINE_PLUGIN_DETOUR(NoPenalty, void, ZHttpResultDynamicObject_OnBufferReady, ZH
 // Log only: whether a server response lists the menu files in its blob diff
 // (the game then fetches them from the server instead of using the local
 // ones), holds restart.json itself, or mentions a server-sent package
-// (Show Restart or the Freelancer shortcut on, with the Restart or QuickStart
-// topic), and the Freelancer item lists it holds (the Tools topic). Bodies
-// are never logged, except restart.json's own content and those item lists.
+// (Show Restart, the Freelancer shortcut or Show Exit to Safehouse on, with the
+// Restart, QuickStart or Exit topic), and the Freelancer item lists it holds
+// (the Tools topic). Bodies are never logged, except restart.json's own content
+// and those item lists.
 void NoPenalty::ScanHttpResponse(ZHttpResultDynamicObject* p_Result) {
-    const bool s_MenuScan = (m_PauseRestart || m_QuickStart) &&
-                            (np::LogTopicOn(np::LogTopic::Restart) || np::LogTopicOn(np::LogTopic::QuickStart));
+    const bool s_MenuScan = (m_PauseRestart || m_QuickStart || m_SafehouseExit) &&
+                            (np::LogTopicOn(np::LogTopic::Restart) || np::LogTopicOn(np::LogTopic::QuickStart) ||
+                             np::LogTopicOn(np::LogTopic::Exit));
     const bool s_ToolScan = np::LogTopicOn(np::LogTopic::Tools);
 
     if (!s_MenuScan && !s_ToolScan)
@@ -704,6 +729,10 @@ void NoPenalty::ScanHttpResponse(ZHttpResultDynamicObject* p_Result) {
               "pause restart: server response #{} lists menusystem/pages/pause/pausemenu/restart.json", s_Response);
 
     NoteQuickStartResponse(s_Response, s_Text);
+
+    if (m_SafehouseExit && np::LogTopicOn(np::LogTopic::Exit) && np::MentionsReplanJson(s_Text))
+        LogTo(np::LogTopic::Exit,
+              "safehouse exit: server response #{} lists menusystem/pages/pause/pausemenu/replan.json", s_Response);
 
     if (np::IsLoggableRestartBody(s_Scan, s_Text))
         LogTo(np::LogTopic::Restart, "pause restart: server response #{} holds restart.json's own content: {}",

@@ -24,9 +24,9 @@ TEST_CASE("nopenalty retired settings: the old ini keys are retired, each once, 
 
 TEST_CASE("nopenalty retired settings: live keys are not retired") {
     for (const std::string_view key :
-         {"pause_restart", "freelancer_straight_to_safehouse", "auto_arm_exit", "keep_tools_on_hardcore_toggle",
-          "keep_on_abort_campaign", "auto_restart_on_hardcore_prestige_fail", "auto_restart_on_death",
-          "showdown_reminder", "check_for_updates", "update_channel", "auto_update"}) {
+         {"pause_restart", "exit_to_safehouse", "freelancer_straight_to_safehouse", "auto_arm_exit",
+          "keep_tools_on_hardcore_toggle", "keep_on_abort_campaign", "auto_restart_on_hardcore_prestige_fail",
+          "auto_restart_on_death", "showdown_reminder", "check_for_updates", "update_channel", "auto_update"}) {
         CAPTURE(key);
         CHECK_FALSE(np::IsRetiredSetting(key));
     }

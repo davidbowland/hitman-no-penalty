@@ -99,9 +99,7 @@ private:
         return true;
     }
 
-    bool Item(Json* p_Out) {
-        return Value(&p_Out->items.emplace_back());
-    }
+    bool Item(Json* p_Out) { return Value(&p_Out->items.emplace_back()); }
 
     bool Value(Json* p_Out) {
         if (m_At >= m_Text.size())
@@ -283,9 +281,8 @@ TEST_CASE("safehouse exit: Confirm queues the shortcut for the hub, then exits; 
 
     const Json& s_Exit = s_OnButton.items[0].items[1];
     CHECK(s_Exit.Keys() == std::vector<std::string> {"busystate", "exit-to-main-menu", "fire-page-pin"});
-    CHECK(s_Exit["busystate"] ==
-          Parse(R"j({"blockinputs":true,"pausegame":false,"state":"eBusyState_Loading",)j"
-                R"j("custommessage":"$loc UI_DIALOG_LOADING"})j"));
+    CHECK(s_Exit["busystate"] == Parse(R"j({"blockinputs":true,"pausegame":false,"state":"eBusyState_Loading",)j"
+                                       R"j("custommessage":"$loc UI_DIALOG_LOADING"})j"));
     CHECK(s_Exit["exit-to-main-menu"] == Parse(R"j({"skiptransitionhandling":true})j"));
     CHECK(s_Exit["fire-page-pin"] == Parse(R"j({"name":"ExitEvergreen"})j"));
 }
@@ -414,9 +411,9 @@ TEST_CASE("safehouse exit: where the current replan.json comes from") {
     CHECK(s_Decide({Scan(2, true), Scan(290, true)}).patch == 290);
 
     // NoPenalty's own 290 does not hold it.
-    const np::PatchScan s_Own = ScanOf(
-        290, np::MenuPackage(std::vector<np::MenuFile> {{np::kRestartJsonHash, np::PatchedRestartJson()}}),
-        np::kReplanJsonHash);
+    const np::PatchScan s_Own =
+        ScanOf(290, np::MenuPackage(std::vector<np::MenuFile> {{np::kRestartJsonHash, np::PatchedRestartJson()}}),
+               np::kReplanJsonHash);
     REQUIRE(s_Own.scan.ok);
     CHECK(s_Decide({Scan(2, true), s_Own}).patch == 2);
 
@@ -449,10 +446,53 @@ TEST_CASE("safehouse exit: the raise to 291 never mounts a 290 the game leaves o
     CHECK(s_Decision.level == 291);
 }
 
+TEST_CASE("safehouse exit: every package on disk but the mod's own can stop the raise to 291") {
+    using Outcome = pkg::RaiseDecision::Outcome;
+    const auto s_Raise = [](int p_Level, const std::vector<np::PatchScan>& p_OnDisk, bool p_MenuPackageInstalled) {
+        return pkg::DecideRaise(0, p_Level, 0, np::kSafehouseExitPatch,
+                                np::OtherPatchesForSafehouseExit(p_OnDisk, p_MenuPackageInstalled), false);
+    };
+
+    // The game's packages, a 290, the mod's 291, and a 300 the game leaves out.
+    const std::vector<np::PatchScan> s_Usual {Scan(1, false), Scan(4, true), Scan(290, false), Scan(291, true),
+                                              Scan(300, true)};
+    CHECK(s_Raise(4, s_Usual, true).outcome == Outcome::Raised);
+    CHECK(s_Raise(4, s_Usual, false).unlocked == std::vector<int> {290});
+    CHECK(s_Raise(290, s_Usual, false).outcome == Outcome::Raised);
+
+    // Without a 290, nothing stops it.
+    CHECK(s_Raise(4, {Scan(2, true), Scan(4, false)}, false).outcome == Outcome::Raised);
+
+    // A stray package stops it, even one that could not be read.
+    const std::vector<np::PatchScan> s_Stray {Scan(4, true), Scan(50, false, false, false), Scan(290, false)};
+    CHECK(s_Raise(4, s_Stray, true).unlocked == std::vector<int> {50});
+}
+
+TEST_CASE("safehouse exit: the mounted packages settle a tentative status but not a failure") {
+    using enum np::MountedMenuFile;
+    const std::string s_Tentative = "Another mod may replace this part of the pause menu.";
+    const std::string s_Failure = "Not working: a more exact reason.";
+
+    CHECK(np::SafehouseExitStatus("", Own).empty());
+    CHECK(np::SafehouseExitStatus(s_Tentative, Own).empty());
+
+    const std::string s_Overridden = np::SafehouseExitStatus(s_Tentative, Overridden);
+    const std::string s_NotMounted = np::SafehouseExitStatus("", NotMounted);
+    CHECK(s_Overridden.find("another mod replaces") != std::string::npos);
+    CHECK(s_NotMounted.find("was not mounted") != std::string::npos);
+
+    for (const np::MountedMenuFile s_Mounted : {Own, Overridden, NotMounted}) {
+        CHECK(np::SafehouseExitStatus(s_Failure, s_Mounted) == s_Failure);
+        // What a check settled on stays at the next one.
+        CHECK(np::SafehouseExitStatus(s_Overridden, s_Mounted) == s_Overridden);
+        CHECK(np::SafehouseExitStatus(s_NotMounted, s_Mounted) == s_NotMounted);
+    }
+}
+
 TEST_CASE("safehouse exit: packages above 291 that hold or delete replan.json are listed in order") {
-    const std::vector<np::PatchScan> s_Scans {Scan(400, true),  Scan(300, false, true), Scan(350, false),
-                                              Scan(291, true),  Scan(290, true),        Scan(2, true),
-                                              Scan(292, true),  Scan(500, true, false, false)};
+    const std::vector<np::PatchScan> s_Scans {
+        Scan(400, true), Scan(300, false, true), Scan(350, false), Scan(291, true),
+        Scan(290, true), Scan(2, true),          Scan(292, true),  Scan(500, true, false, false)};
     CHECK(np::ReplanOverriders(s_Scans) == std::vector<int> {292, 300, 400});
     CHECK(np::ReplanOverriders({}).empty());
 }

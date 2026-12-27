@@ -436,12 +436,13 @@ NoPenalty::ReportInputs NoPenalty::SnapshotReportInputs() {
     }
 
     s_Context.where = np::WhereText(s_Snapshot.scene, m_IsSafehouse.load(), m_IsFrontend.load(), s_Snapshot.isMission);
-    // The statuses are empty both while off and while working: "on" tells working apart from off. Both are
+    // The statuses are empty both while off and while working: "on" tells working apart from off. All are
     // start-up settings, so the running value is what the status describes.
     const auto s_Status = [](bool p_On, const std::string& p_Status) {
         return !p_On ? std::string() : p_Status.empty() ? std::string("on") : p_Status;
     };
     s_Context.pauseRestart = s_Status(m_PauseRestart.load(), s_Snapshot.pauseRestart);
+    s_Context.safehouseExit = s_Status(m_SafehouseExit.load(), s_Snapshot.safehouseExit);
     s_Context.quickStart = s_Status(m_QuickStart.load(), s_Snapshot.quickStart);
 
     // In the Settings, Logs and Testing tools sections' order, as the player sees them.

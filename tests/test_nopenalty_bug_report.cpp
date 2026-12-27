@@ -104,6 +104,7 @@ np::ReportContext Context() {
     s_Context.utcOffsetMinutes = -5 * 60;
     s_Context.settings = {{"enabled", "true"}, {"auto_arm_exit", "false"}};
     s_Context.pauseRestart = "on";
+    s_Context.safehouseExit = "Not working: no package";
     s_Context.quickStart = "";
     s_Context.otherMods = std::vector<std::string> {"Editor", "FreeCam"};
     return s_Context;
@@ -776,7 +777,7 @@ TEST_CASE("bug report: report text carries the details and the slice") {
     CHECK(Has(s_Text, "Made: 2026-12-18 21:45:12 (UTC-05:00)\n"));
     CHECK(Has(s_Text, "Range: The last mission, 9:31 PM \xE2\x80\x93 9:45 PM (14 min)\n"));
     CHECK(Has(s_Text, "Where: " + std::string(kMiami) + " (Freelancer mission)\n"));
-    CHECK(Has(s_Text, "Show Restart: on\n"));
+    CHECK(Has(s_Text, "Show Restart: on\nExit to Safehouse: Not working: no package\n"));
     CHECK(Has(s_Text, "Freelancer shortcut: off\n"));
     CHECK(Has(s_Text, "Log hit its size cap: this launch no\n"));
     CHECK(Has(s_Text, "This launch's last outcomes: exit the mission restarted after blocking the penalty; "));
@@ -828,6 +829,7 @@ TEST_CASE("bug report: the user name is redacted everywhere in the report but th
     np::ReportContext s_Context = Context();
     s_Context.settings.emplace_back("note", "alice");
     s_Context.pauseRestart = "on (Alice)";
+    s_Context.safehouseExit = "";
     s_Context.outcomes.keptItems = {"Abort Campaign: passed for alice", T("2026-12-18 21:40:00.000")};
     s_Context.otherMods = std::vector<std::string> {"Editor", "Alice"};
     s_Context.where = "C:\\Users\\Alice\\scene";
@@ -842,6 +844,7 @@ TEST_CASE("bug report: the user name is redacted everywhere in the report but th
     CHECK_FALSE(Has(s_Details, "\"g\""));
     CHECK(Has(s_Details, "  note = <user>\n"));
     CHECK(Has(s_Details, "Show Restart: on (<user>)\n"));
+    CHECK(Has(s_Details, "Exit to Safehouse: off\n"));
     CHECK(Has(s_Details, "kept items at 2026-12-18 21:40:00: Abort Campaign: passed for <user>\n"));
     CHECK(Has(s_Details, "Other mods: Editor, <user>\n"));
     CHECK(Has(s_Details, "save C:\\Users\\<user>\\x {\"UserId\":\"<redacted>\"} by <user>\n"));

@@ -84,6 +84,17 @@ std::vector<int> ReplanOverriders(std::span<const PatchScan> p_Scans) {
     return s_Out;
 }
 
+std::vector<int> OtherPatchesForSafehouseExit(std::span<const PatchScan> p_Scans, bool p_MenuPackageInstalled) {
+    std::vector<int> s_Out;
+
+    for (const PatchScan& s_Patch : p_Scans) {
+        if (s_Patch.number != kSafehouseExitPatch && !(p_MenuPackageInstalled && s_Patch.number == kPauseRestartPatch))
+            s_Out.push_back(s_Patch.number);
+    }
+
+    return s_Out;
+}
+
 MountedMenuFile MountedAs(std::span<const std::string_view> p_Packages, int p_OwnPatch) {
     MountedMenuFile s_Out = MountedMenuFile::NotMounted;
 
@@ -99,6 +110,21 @@ MountedMenuFile MountedAs(std::span<const std::string_view> p_Packages, int p_Ow
     }
 
     return s_Out;
+}
+
+std::string SafehouseExitStatus(std::string_view p_Current, MountedMenuFile p_Mounted) {
+    if (p_Current.starts_with("Not working"))
+        return std::string(p_Current);
+
+    switch (p_Mounted) {
+        case MountedMenuFile::Own: break;
+        case MountedMenuFile::Overridden:
+            return "Not working: another mod replaces this part of the pause menu (details in the log file).";
+        case MountedMenuFile::NotMounted:
+            return "Not working: NoPenalty's package was not mounted (details in the log file).";
+    }
+
+    return {};
 }
 
 bool MentionsReplanJson(std::string_view p_Text) {

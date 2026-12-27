@@ -67,10 +67,10 @@ struct MenuSource {
 // reason.
 MenuSource DecideMenuSource(std::span<const PatchScan> p_Scans, int p_OwnPatch, std::string_view p_Name);
 
-// The menu files NoPenalty's package may hold.
+// The menu files NoPenalty's menu package (kPauseRestartPatch) may hold.
 inline constexpr std::array<uint64_t, 3> kOwnMenuHashes = {kRestartJsonHash, kDashboardJsonHash, kDialogTextHash};
 
-// p_File is NoPenalty's package, any version: a version-1 patch package with no
+// p_File is NoPenalty's menu package, any version: a version-1 patch package with no
 // deletions holding only restart.json (with FreelancerRestartClause()), dashboard.json (with SafehouseStartAccept()
 // or an earlier version's start-contract-by-id action), both of type JSON, and the Freelancer text file
 // (IsPatchedDialogText, type LOCR), or some of them.

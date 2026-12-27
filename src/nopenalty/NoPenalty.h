@@ -58,6 +58,7 @@ class ZUIText;
 //   confirmations say so, through the mod's patch package (DialogText.h).
 // - pause_restart, freelancer_straight_to_safehouse: menu files in the mod's patch package (PauseRestart.h,
 //   QuickStart.h).
+// - exit_to_safehouse: the pause menu's Exit to Safehouse, in a patch package of its own (SafehouseExit.h).
 // - showdown_reminder: the showdown notice (np::ScreenNotice, drawn in OnDrawUI).
 // - check_for_updates, update_channel, auto_update: the updater (Update.h, UpdateGlue.cpp).
 // Everything else the hooks see is only logged.
@@ -83,6 +84,9 @@ private:
         // The main menu's Freelancer shortcut's state; set in Init, and may be replaced at the first scene load
         // (MenuPackageGlue.cpp).
         std::string quickStart;
+        // The pause menu's Exit to Safehouse's state; set in Init, and may be replaced by the partition detour
+        // (MenuPackageGlue.cpp) or at a scene load (SafehouseExitGlue.cpp).
+        std::string safehouseExit;
     };
 
     DECLARE_PLUGIN_DETOUR(NoPenalty, bool, SignalOutputPin, ZEntityRef entity, uint32_t pinId, const ZObjectRef& data);
@@ -134,7 +138,7 @@ private:
         std::span<const np::SettingChoice> choices {};
         std::atomic<uint8_t> NoPenalty::* choice = nullptr;
     };
-    static const std::array<NpSetting, 17> kNpSettings;
+    static const std::array<NpSetting, 18> kNpSettings;
 
     bool LoadBool(std::string_view p_Key, bool p_Default);
     size_t LoadChoice(std::string_view p_Key, std::span<const np::SettingChoice> p_Choices);
@@ -144,6 +148,8 @@ private:
     void InstallPauseRestartUnguarded();
     void LogRestartJsonResource(std::string_view p_Where);
     void LogDashboardJsonResource();
+    // One of the mod's packages holds the resource p_Hash this session (m_InstalledMenuFiles).
+    bool InstalledMenuFile(uint64_t p_Hash) const;
     void ScanHttpResponse(ZHttpResultDynamicObject* p_Result);
     // The Freelancer text file with the safehouse's confirmations reworded (DialogText.h).
     std::optional<np::MenuFile> PrepareDialogText(const std::vector<np::PatchScan>& p_Scans,
@@ -158,6 +164,12 @@ private:
                                                   const std::error_code& p_ListError);
     void SetQuickStartStatus(std::string p_Status);
     void NoteQuickStartResponse(uint64_t p_Response, std::string_view p_Text);
+    // The pause menu's Exit to Safehouse and its package (SafehouseExitGlue.cpp).
+    void InstallSafehouseExit();
+    void InstallSafehouseExitUnguarded();
+    // Does nothing while the setting is off.
+    void SetSafehouseExitStatus(std::string p_Status);
+    void LogReplanJsonResource(std::string_view p_Where);
     void TrackRestartEvent(std::string_view p_Name, std::string_view p_Json);
     bool OnPin(bool p_Output, const ZEntityRef& p_Entity, uint32_t p_PinId, const ZObjectRef& p_Data);
     void LogBlock(uint64_t p_EntityId, size_t p_Watched, uint32_t p_PinId, np::BlockPair p_Pair,
@@ -398,6 +410,7 @@ private:
     std::atomic<uint8_t> m_UpdateChannel = 0;       // update_channel (an np::UpdateChannel)
     std::atomic<bool> m_PauseRestart = false;       // pause_restart (start-up only)
     std::atomic<bool> m_QuickStart = false;         // freelancer_straight_to_safehouse (start-up only)
+    std::atomic<bool> m_SafehouseExit = false;      // exit_to_safehouse (start-up only)
     // Render thread: the ini's value per setting key, read in Init and written by the Settings section.
     std::map<std::string, bool, std::less<>> m_SettingValues;
 
@@ -446,14 +459,17 @@ private:
     std::atomic<bool> m_PrestigeRestartDone = false;
     std::atomic<bool> m_LoggedPrestigeDataFault = false; // TrackPrestigePin
 
-    // The menu package. Whether the first scene load's dashboard.json check ran (game thread), and the patch
-    // level chunk0 is raised to (0: none), set in Init before the partition detour can run.
+    // The mod's packages. Whether the first scene load's dashboard.json and replan.json checks ran (game thread),
+    // the patch level chunk0 is raised to (0: none), and the hashes of the resources put in packages this session,
+    // both set in Init before the partition detour can run.
     bool m_QuickStartChecked = false;
+    bool m_SafehouseExitChecked = false;
     std::atomic<int> m_PatchLevelTarget = 0;
-    // The settings the package's text file is changed for, set in Init.
+    std::vector<uint64_t> m_InstalledMenuFiles;
+    // The settings the menu package's text file is changed for, set in Init.
     np::DialogTextOptions m_DialogText;
-    // Set in Init, read by the partition detour: the other chunk0 patch packages' numbers, and whether
-    // MaxPatchLevel is enabled in mods.ini.
+    // Set in Init, read by the partition detour: the numbers of the chunk0 patch packages a raise to
+    // m_PatchLevelTarget must not newly mount, and whether MaxPatchLevel is enabled in mods.ini.
     std::vector<int> m_OtherChunk0Patches;
     bool m_MaxPatchLevelEnabled = false;
     // Partition constructions seen (any thread), whether chunk0's was one, and whether the first scene load's

@@ -107,7 +107,7 @@ std::string Megabytes(uint64_t p_Bytes) {
 } // namespace
 
 // Rows are drawn in this order, so each heading's rows stay together.
-const std::array<NoPenalty::NpSetting, 17> NoPenalty::kNpSettings {{
+const std::array<NoPenalty::NpSetting, 18> NoPenalty::kNpSettings {{
     // The Updates section's: the top of Settings, with no heading.
     {"check_for_updates",
      nullptr,
@@ -154,11 +154,16 @@ const std::array<NoPenalty::NpSetting, 17> NoPenalty::kNpSettings {{
      "planning screen flashes by on the way. To see your challenges and mastery, open Freelancer from Game Modes "
      "instead.",
      true, false, 1, &NoPenalty::m_QuickStart},
-    // As the game's pause menu lists them: Restart above Exit.
+    // As the game's pause menu lists them: Restart, Exit to Safehouse, Exit Mission.
     {"pause_restart", "Pause menu", "Show Restart",
      "Brings the main game's Restart to the pause menu in Freelancer missions. Restarting costs nothing, and you "
      "start over with the gear you brought. It works in showdowns.",
      true, false, 0, &NoPenalty::m_PauseRestart},
+    {"exit_to_safehouse", "Pause menu", "Show Exit to Safehouse",
+     "Adds Exit to Safehouse to the pause menu in Freelancer missions. It leaves the mission just as Exit Mission "
+     "does, with the same warning and the same effect on your merces and gear, then takes you to the safehouse. The "
+     "main menu and planning screen flash by on the way.",
+     true, false, 17, &NoPenalty::m_SafehouseExit},
     {"auto_arm_exit", "Pause menu", "Exit is penalty-free",
      "Leave a mission from the pause menu and you keep your merces and gear. The mission doesn't count as failed, "
      "so you can play it again, and no other mission goes on alert because you left.\n\n"
@@ -198,7 +203,8 @@ const std::array<NoPenalty::NpSetting, 17> NoPenalty::kNpSettings {{
      true, true, 10, nullptr, np::LogTopic::Restart, NpSection::Logs},
     {"log_exit", nullptr, "Log: penalty-free exit",
      "Logs each step of a penalty-free exit: when it takes hold, which penalties it blocks, how it protects your "
-     "next safehouse visit, which alert it lifts, and which tools it keeps.",
+     "next safehouse visit, which alert it lifts, and which tools it keeps. Also logs how Exit to Safehouse was "
+     "set up.",
      true, true, 8, nullptr, np::LogTopic::Exit, NpSection::Logs},
     {"log_kept_items", nullptr, "Log: tools and merces kept",
      "Logs how you keep your tools and merces when you switch hardcore mode or abort a campaign.", true, true, 9,
@@ -590,14 +596,16 @@ void NoPenalty::DrawTestingSection() {
 void NoPenalty::DrawSettingRows(NpSection p_Section) {
     const char* s_Group = nullptr;
 
-    // Whether Restart and the Freelancer shortcut took (set in Init), shown under their own rows.
+    // Whether Restart, the Freelancer shortcut and Exit to Safehouse took, shown under their own rows.
     std::string s_PauseRestart;
     std::string s_QuickStart;
+    std::string s_SafehouseExit;
 
     if (p_Section == NpSection::Settings) {
         std::lock_guard s_Lock(m_SnapshotMutex);
         s_PauseRestart = m_Snapshot.pauseRestart;
         s_QuickStart = m_Snapshot.quickStart;
+        s_SafehouseExit = m_Snapshot.safehouseExit;
     }
 
     for (const NpSetting& s_Setting : kNpSettings) {
@@ -746,6 +754,7 @@ void NoPenalty::DrawSettingRows(NpSection p_Section) {
         // restart mark instead).
         const std::string& s_Took = s_Setting.key == "pause_restart"                      ? s_PauseRestart
                                     : s_Setting.key == "freelancer_straight_to_safehouse" ? s_QuickStart
+                                    : s_Setting.key == "exit_to_safehouse"                ? s_SafehouseExit
                                                                                           : kNoStatus;
 
         if (s_On && s_Running && !s_Took.empty()) {
