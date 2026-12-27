@@ -463,6 +463,9 @@ NoPenalty::ReportInputs NoPenalty::SnapshotReportInputs() {
     if (m_CheckVersion != m_Version)
         s_Context.settings.emplace_back(std::string(kTestVersionKey), np::VersionText(m_CheckVersion));
 
+    if (m_GoBackToStable.load())
+        s_Context.settings.emplace_back(std::string(kGoBackKey), "true");
+
     s_Context.outcomes = Outcomes();
 
     const char* s_Text = m_ReportDescription.data();

@@ -208,7 +208,8 @@ struct ReportContext {
     LocalTime localTime {};   // when the report was made
     int utcOffsetMinutes = 0; // local time minus UTC
     std::vector<std::pair<std::string, std::string>>
-        settings;                         // key, value; kNpSettings order, then test_current_version when set
+        settings; // key, value; kNpSettings order, then test_current_version when set, then go_back_to_stable
+                  // while the request to go back to Stable stands
     std::string pauseRestart, quickStart; // the overlay's status strings; empty: off
     OutcomeSummary outcomes;
     std::optional<std::vector<std::string>> otherMods; // EnabledMods(mods.ini); empty optional: unreadable
