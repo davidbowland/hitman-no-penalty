@@ -135,7 +135,7 @@ bool NoPenalty::InstalledMenuFile(uint64_t p_Hash) const {
 }
 
 // Init. A failure in InstallPauseRestartUnguarded turns off only the menu
-// changes, never the rest of NoPenalty.
+// package's changes, never the rest of NoPenalty.
 void NoPenalty::InstallPauseRestart() {
     try {
         InstallPauseRestartUnguarded();
@@ -191,7 +191,7 @@ void NoPenalty::InstallPauseRestartUnguarded() {
         s_Exists ? pkg::ReadFileBytes(s_Own, &s_Read, size_t(1) << 20) : std::vector<uint8_t>();
 
     if (s_Exists && (!s_Read || !np::IsOwnMenuRpkg(s_Current))) {
-        // Another mod's file is left alone: every menu file change stays off.
+        // Another mod's file is left alone: every change in this package stays off.
         LogError("pause restart: not installed: {} exists and is not NoPenalty's package; left alone", s_Own.string());
         SetPauseRestartStatus("Not working: another mod already uses the file it needs (details in the log file).");
         SetQuickStartStatus("Not working: another mod already uses the file it needs (details in the log file).");
@@ -640,8 +640,8 @@ void NoPenalty::ScanHttpResponse(ZHttpResultDynamicObject* p_Result) {
         return;
 
     const uint64_t s_Response = m_HttpResponses.fetch_add(1) + 1;
-    // One http line within the session cap (the restart.json findings below
-    // are not capped; like every line here, they need the Restart topic on).
+    // One http line within the session cap, on the Restart topic (the findings
+    // about single menu files below are not capped; each needs its own topic on).
     const auto s_LogHttp = [&](const std::string& p_Line) {
         if (!s_MenuScan)
             return;

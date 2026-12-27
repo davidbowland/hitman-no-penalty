@@ -196,7 +196,7 @@ void NoPenalty::Init() {
         };
 
         // Before any partition is created (the detour below raises chunk0's
-        // patch level only once the package is in place).
+        // patch level only once a package is in place).
         s_ReadSettings([](const NpSetting& p_Setting) { return !p_Setting.live; });
         InstallPauseRestart();
         InstallSafehouseExit();

@@ -551,8 +551,8 @@ bool NoPenalty::Fold(const char* p_Label, bool& p_Open) {
     return p_Open;
 }
 
-// Checkboxes saved to nopenalty.ini at once. Live settings apply at once; the others, which change the menu package,
-// at the next game start, since Init reads them before the package is built.
+// Checkboxes saved to nopenalty.ini at once. Live settings apply at once; the others, which change the mod's
+// packages, at the next game start, since Init reads them before the packages are built.
 void NoPenalty::DrawSettingsSection() {
     // A heading, not a fold: this is the window's main content.
     ImGui::SeparatorText("Settings");

@@ -55,8 +55,8 @@ class ZUIText;
 // - auto_restart_on_death, auto_restart_on_hardcore_prestige_fail: restart the mission instead of failing it
 //   (DeathRestart.h, PrestigeRestart.h), with a notice that says why (RestartNotice.h).
 // - keep_tools_on_hardcore_toggle, keep_on_abort_campaign: np::HardcoreToggleGuard. The safehouse's
-//   confirmations say so, through the mod's patch package (DialogText.h).
-// - pause_restart, freelancer_straight_to_safehouse: menu files in the mod's patch package (PauseRestart.h,
+//   confirmations say so, through the mod's menu package (DialogText.h).
+// - pause_restart, freelancer_straight_to_safehouse: menu files in the mod's menu package (PauseRestart.h,
 //   QuickStart.h).
 // - exit_to_safehouse: the pause menu's Exit to Safehouse, in a patch package of its own (SafehouseExit.h).
 // - showdown_reminder: the showdown notice (np::ScreenNotice, drawn in OnDrawUI).

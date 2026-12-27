@@ -54,7 +54,7 @@ std::string_view SafehouseStartAction();
 std::optional<std::string> PatchDashboardJson(std::string_view p_Text);
 
 // Which chunk0 patch package holds the game's current version of a menu file
-// (dashboard.json or the Freelancer text file).
+// (dashboard.json, replan.json or the Freelancer text file).
 struct MenuSource {
     bool ok = false;
     int patch = -1;     // the package to read it from, when ok
