@@ -268,7 +268,7 @@ private:
     void SetUpdateStatus(np::UpdateStatus p_Status, std::string p_Error = {}, bool p_DllMissing = false);
     UpdateShared UpdateSnapshot();
     // Render thread, each frame and when the dropdown changes the request: writes m_GoBackToStable to the ini when it
-    // differs from the value last read or written. A failed write is logged, and not tried again until the value
+    // differs from the value last read or last tried to write. A failed write is logged, and not tried again until the value
     // changes.
     void SaveGoBack();
     // There is a checked release, and it's older than the version the check compares with: only a player who asked to
@@ -497,7 +497,8 @@ private:
     // The player picked Stable while on Beta, and that isn't settled yet: the next check of the Stable channel installs
     // its release even when it's older. The render thread sets or cancels it; the updater thread settles it.
     std::atomic<bool> m_GoBackToStable = false;
-    bool m_SavedGoBack = false; // render thread, after InitUpdates: go_back_to_stable as last read or written
+    bool m_SavedGoBack =
+        false; // render thread, after InitUpdates: go_back_to_stable as last read or last tried to write
     // Written by the updater thread, read by the overlay.
     std::mutex m_UpdateMutex;
     UpdateShared m_Update;

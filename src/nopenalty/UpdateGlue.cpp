@@ -332,7 +332,7 @@ bool NoPenalty::StartUpdateWork(bool p_Install) {
 
             uint8_t s_Now;
             bool s_AfterFailedInstall;
-            bool s_GoBackPending;
+            bool s_SameChannel;
             {
                 std::lock_guard s_Lock(m_UpdateMutex);
 
@@ -341,7 +341,7 @@ bool NoPenalty::StartUpdateWork(bool p_Install) {
                     m_Update.status = np::UpdateStatus::CheckFailed;
                 else if (m_Update.status == np::UpdateStatus::Downloading) {
                     m_Update.status = np::UpdateStatus::InstallFailed;
-                    m_Update.error = "Something went wrong while updating. Nothing was changed.";
+                    m_Update.error = "Something went wrong during the install. Nothing was changed.";
                     m_Update.dllMissing = false;
                 }
 
@@ -355,7 +355,7 @@ bool NoPenalty::StartUpdateWork(bool p_Install) {
                     s_Install, m_Update.status, m_Update.dllMissing, static_cast<np::UpdateChannel>(s_Checked),
                     static_cast<np::UpdateChannel>(m_Update.releaseChannel), static_cast<np::UpdateChannel>(s_Now),
                     m_GoBackToStable.load() && m_CheckForUpdates.load());
-                s_GoBackPending = !s_AfterFailedInstall && s_Checked == s_Now;
+                s_SameChannel = s_Checked == s_Now;
 
                 if (p_Stop.stop_requested() || !s_Again) {
                     m_UpdateBusy.store(false);
@@ -366,7 +366,7 @@ bool NoPenalty::StartUpdateWork(bool p_Install) {
             if (s_AfterFailedInstall)
                 Log("updates: the old channel's release failed to install; checking the {} channel", // always: updates
                     ChannelName(static_cast<np::UpdateChannel>(s_Now)));
-            else if (s_GoBackPending)
+            else if (s_SameChannel) // checked again only for a pending request to go back
                 Log("updates: going back to Stable is still pending after the check; checking again"); // always: updates
             else
                 Log("updates: the channel changed as the check finished; checking the {} channel", // always: updates
@@ -542,16 +542,17 @@ void NoPenalty::RunUpdateInstall(const std::stop_token& p_Stop) {
         s_Dll, std::span(reinterpret_cast<const uint8_t*>(s_Response.body.data()), s_Response.body.size()));
 
     if (!s_Result.ok && s_Result.dllMissing)
-        return s_Fail(fmt::format("{}; and {} couldn't be renamed back", s_Result.error,
-                                  np::UpdateOldPath(s_Dll).filename().string()),
-                      fmt::format("Couldn't finish the update. Before you start the game again, rename {} in the "
-                                  "Retail\\mods folder to {}.",
-                                  np::UpdateOldPath(s_Dll).filename().string(), s_Dll.filename().string()),
-                      true);
+        return s_Fail(
+            fmt::format("{}; and {} couldn't be renamed back", s_Result.error,
+                        np::UpdateOldPath(s_Dll).filename().string()),
+            fmt::format("Couldn't finish installing NoPenalty {}. Before you start the game again, rename {} in "
+                        "the Retail\\mods folder to {}.",
+                        s_Version, np::UpdateOldPath(s_Dll).filename().string(), s_Dll.filename().string()),
+            true);
 
     if (!s_Result.ok)
-        return s_Fail(s_Result.error,
-                      fmt::format("Couldn't install the update: {}. Nothing was changed.", s_Result.error));
+        return s_Fail(s_Result.error, fmt::format("Couldn't install NoPenalty {}: {}. Nothing was changed.", s_Version,
+                                                  s_Result.error));
 
     // Before the log line: the swap is done whatever the log does.
     SetUpdateStatus(np::UpdateStatus::Installed);

@@ -103,7 +103,7 @@ Environment variables override `local.env`.
 The updater offers a release newer than the build, so fake an older version: `scripts/ini-set.sh nopenalty.ini settings test_current_version=0.9.0`. The next check treats the build as 0.9.0 and offers the channel's release: click **Update** in the mod's menu, or with `auto_update` on, it installs at start-up.
 
 - **Stable** checks the release marked Latest. **Beta** checks `beta-channel`, the newest release of either kind. Switch in the mod's menu, or with `scripts/ini-set.sh nopenalty.ini settings update_channel=beta`.
-- To test going back to Stable, set `test_current_version=99.0.0`, start the game on **Beta**, then pick **Stable** in the mod's menu. The newest stable release installs, whatever `auto_update` says. The `[settings]` key `go_back_to_stable` is `true` from the pick until the install succeeds, then `false`.
+- To test going back to Stable, set `test_current_version=99.0.0`, start the game on **Beta**, then pick **Stable** in the mod's menu. The newest stable release installs, whatever `auto_update` says. Setting `update_channel=stable` in the ini doesn't go back. The `[settings]` key `go_back_to_stable` is `true` from the pick until that release is installed, a check finds it isn't older, or you pick **Beta** again.
 - The log's `updates:` lines (`scripts/fetch-log.sh`) name the channel and the result.
 - Clear the override afterward (with `0.9.0`, the next start offers or installs that release again; with `99.0.0`, no update is ever offered): `scripts/ini-set.sh nopenalty.ini settings test_current_version=`. Reset `update_channel` and `auto_update` too if you changed them.
 

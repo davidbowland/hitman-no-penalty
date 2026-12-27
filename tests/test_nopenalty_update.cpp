@@ -157,7 +157,7 @@ TEST_CASE("update: ParseUpdateManifest refuses control characters as it does esc
     CHECK(np::ParseUpdateManifest(Manifest()).has_value());
 }
 
-TEST_CASE("update: DecideUpdate offers only a newer release the SDK can run unless going back") {
+TEST_CASE("update: without a request to go back, DecideUpdate offers only a newer release the SDK can run") {
     const Version s_Current {1, 5, 0};
 
     CHECK(np::DecideUpdate(s_Current, Release({1, 4, 0}), Version {4, 2, 1}, false) == np::UpdateOffer::UpToDate);
