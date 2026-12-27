@@ -319,6 +319,10 @@ UpdateOffer DecideUpdate(const Version& p_Current, const UpdateManifest& p_Relea
     return s_Older ? UpdateOffer::GoBack : UpdateOffer::Available;
 }
 
+bool CheckSettlesGoBack(const Version& p_Current, const Version& p_Release) {
+    return p_Release >= p_Current;
+}
+
 bool GoBackAfterChannelPick(bool p_Requested, UpdateChannel p_From, UpdateChannel p_To) {
     if (p_To == UpdateChannel::Beta)
         return false;

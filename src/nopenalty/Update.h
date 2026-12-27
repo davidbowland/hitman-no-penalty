@@ -78,6 +78,10 @@ enum class UpdateOffer : uint8_t {
 UpdateOffer DecideUpdate(const Version& p_Current, const UpdateManifest& p_Release, const std::optional<Version>& p_Sdk,
                          bool p_GoBack);
 
+// Whether a check that found p_Release on Stable settles the request to go back: it isn't older than p_Current, so
+// there's nothing to go back to. Every UpToDate settles it, or RecheckAfterUpdateWork would check again without end.
+bool CheckSettlesGoBack(const Version& p_Current, const Version& p_Release);
+
 // Whether the request to go back to Stable stands after the player picks p_To with p_From in use. p_Requested: it
 // stood before. Picking Beta cancels it, picking Stable while on Beta makes it, and picking Stable again keeps it.
 bool GoBackAfterChannelPick(bool p_Requested, UpdateChannel p_From, UpdateChannel p_To);

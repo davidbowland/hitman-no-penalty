@@ -205,6 +205,33 @@ TEST_CASE("update: only picking Stable while on Beta asks to go back, and pickin
     }
 }
 
+TEST_CASE("update: a check settles the request to go back unless the release is older") {
+    const Version s_Current {1, 6, 4};
+
+    CHECK_FALSE(np::CheckSettlesGoBack(s_Current, {1, 6, 3}));
+    CHECK_FALSE(np::CheckSettlesGoBack(s_Current, {1, 5, 9}));
+    CHECK(np::CheckSettlesGoBack(s_Current, {1, 6, 4}));
+    CHECK(np::CheckSettlesGoBack(s_Current, {1, 6, 5}));
+    CHECK(np::CheckSettlesGoBack(s_Current, {2, 0, 0}));
+}
+
+TEST_CASE("update: a check for going back that ends up to date doesn't check again") {
+    using enum np::UpdateChannel;
+    const Version s_Current {1, 6, 4};
+
+    for (const Version& s_Release : {Version {1, 6, 0}, Version {1, 6, 4}, Version {1, 7, 0}}) {
+        CAPTURE(np::VersionText(s_Release));
+        const bool s_UpToDate =
+            np::DecideUpdate(s_Current, Release(s_Release), std::nullopt, true) == np::UpdateOffer::UpToDate;
+        const bool s_StillRequested = !np::CheckSettlesGoBack(s_Current, s_Release);
+        CHECK(s_UpToDate == (s_Release == s_Current));
+
+        if (s_UpToDate)
+            CHECK_FALSE(np::RecheckAfterUpdateWork(false, UpdateStatus::UpToDate, false, Stable, Stable, Stable,
+                                                   s_StillRequested));
+    }
+}
+
 TEST_CASE("update: ManifestPath picks each channel's manifest") {
     CHECK(np::ManifestPath(np::UpdateChannel::Stable) == "/latest/download/manifest.json");
     CHECK(np::ManifestPath(np::UpdateChannel::Beta) == "/download/beta-channel/manifest.json");

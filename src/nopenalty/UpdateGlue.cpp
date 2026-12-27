@@ -448,7 +448,7 @@ uint8_t NoPenalty::RunUpdateCheck(const std::stop_token& p_Stop) {
         static_cast<np::UpdateChannel>(s_Asked) == np::UpdateChannel::Stable && m_GoBackToStable.load();
 
     // Nothing older to go back to: the request is settled, and a newer release follows the ordinary update rules.
-    if (s_GoBack && s_Release->version >= m_CheckVersion)
+    if (s_GoBack && np::CheckSettlesGoBack(m_CheckVersion, s_Release->version))
         m_GoBackToStable.store(false);
 
     switch (np::DecideUpdate(m_CheckVersion, *s_Release, m_SdkVersion, s_GoBack)) {
