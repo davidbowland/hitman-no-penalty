@@ -39,7 +39,7 @@ constexpr ImU32 kStripBody = IM_COL32(236, 236, 236, 255);
 
 constexpr const char* kShowdownTitle = "Showdown";
 constexpr const char* kShowdownBody =
-    "Dying or exiting early will fail the campaign. Restart from the pause menu still works.";
+    "Dying or exiting early fails the campaign and can cost merces and gear. Pause menu Restart still works.";
 
 constexpr const char* kSdkReleases = "https://github.com/OrfeasZ/ZHMModSDK/releases";
 
@@ -171,8 +171,9 @@ const std::array<NoPenalty::NpSetting, 17> NoPenalty::kNpSettings {{
      "failure, use up a mission, or put another mission on alert. Doesn't work in showdowns.",
      true, true, 6, &NoPenalty::m_AutoRestartDeath},
     {"showdown_reminder", "Mission", "Remind me at a showdown",
-     "When a showdown starts, a brief notice reminds you that dying or exiting early will fail the campaign.", true,
-     true, 7, &NoPenalty::m_ShowdownReminder},
+     "When a showdown starts, a brief notice reminds you that dying or exiting early fails the campaign and can "
+     "cost merces and gear.",
+     true, true, 7, &NoPenalty::m_ShowdownReminder},
     {"keep_on_abort_campaign", "Campaign", "Keep tools and merces when aborting",
      "Aborting a campaign at the safehouse normally costs you merces and all of your Freelancer tools. With this "
      "on, you keep both and lose only your progress in that campaign.",
@@ -489,7 +490,8 @@ void NoPenalty::DrawSettingsSection() {
         ImGui::TextColored(kAmberColor, ICON_MD_WARNING_AMBER);
         const float s_Used = ImGui::GetItemRectSize().x + ImGui::GetStyle().ItemSpacing.x;
         ImGui::SameLine();
-        np::WrappedText("Showdowns: dying or exiting early will fail the campaign.", std::max(p_Width - s_Used, 1.0f));
+        np::WrappedText("Showdowns: dying or exiting early fails the campaign and can cost merces and gear.",
+                        std::max(p_Width - s_Used, 1.0f));
     });
     DrawSettingRows(NpSection::Settings);
     ImGui::Spacing();
