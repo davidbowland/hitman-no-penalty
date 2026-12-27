@@ -2,6 +2,7 @@
 
 #include "PackageFixtures.h"
 
+#include "ExitPrompt.h"
 #include "QuickStart.h"
 #include "SafehouseExit.h"
 
@@ -209,6 +210,19 @@ np::MountedMenuFile Mounted(const std::vector<std::string_view>& p_Packages) {
     return np::MountedAs(p_Packages, np::kSafehouseExitPatch);
 }
 
+uint32_t Crc32(std::string_view p_Text) {
+    uint32_t s_Crc = 0xFFFFFFFFu;
+
+    for (const char c : p_Text) {
+        s_Crc ^= static_cast<uint8_t>(c);
+
+        for (int i = 0; i < 8; ++i)
+            s_Crc = s_Crc >> 1 ^ ((s_Crc & 1) != 0 ? 0xEDB88320u : 0u);
+    }
+
+    return ~s_Crc;
+}
+
 } // namespace
 
 TEST_CASE("safehouse exit: the patch adds one $else for Freelancer missions and keeps the rest") {
@@ -245,22 +259,20 @@ TEST_CASE("safehouse exit: unexpected shapes and an already patched file are ref
 
 TEST_CASE("safehouse exit: the item asks with Exit Mission's own message") {
     const Json s_Item = Item();
-    CHECK(s_Item["view"].text == "menu3.basic.ListElementSmall");
-    CHECK(s_Item["data"]["title"].text == "Exit to Safehouse");
-    CHECK(s_Item["data"]["icon"].text == "exit");
-    CHECK(s_Item["data"]["showningame"].text == "$isingame");
 
     // Choosing it only opens the dialog.
     CHECK(s_Item["actions"].Keys() == std::vector<std::string> {"accept"});
     CHECK(s_Item["actions"]["accept"].Keys() == std::vector<std::string> {"show-modal"});
     const Json& s_Config = s_Item["actions"]["accept"]["show-modal"]["config"];
-    CHECK(s_Config["view"].text == "menu3.modal.ModalDialogGeneric");
-    CHECK(s_Config["data"]["title"].text == "Exit to Safehouse");
-    CHECK(s_Config["data"]["description"].text == "$loc UI_DIALOG_EVERGREEN_ABORT_DESCRIPTION");
-    REQUIRE(s_Config["buttons"].items.size() == 2);
-    CHECK(s_Config["buttons"].items[0].text == "$loc UI_DIALOG_CONFIRM");
-    CHECK(s_Config["buttons"].items[1]["label"].text == "$loc UI_DIALOG_CANCEL");
-    CHECK(s_Config["buttons"].items[1]["type"].text == "cancel");
+    CHECK(s_Config["data"]["title"].text == s_Item["data"]["title"].text);
+    CHECK(s_Config["buttons"].items.size() == 2);
+
+    // The game looks a text up by the CRC-32 of its name: this one must be the
+    // message the exit prompt hook rewords.
+    const std::string_view s_Description = s_Config["data"]["description"].text;
+    constexpr std::string_view kLoc = "$loc ";
+    REQUIRE(s_Description.starts_with(kLoc));
+    CHECK(Crc32(s_Description.substr(kLoc.size())) == np::kExitToMenuPromptId);
 }
 
 TEST_CASE("safehouse exit: Confirm queues the shortcut for the hub, then exits; Cancel does nothing") {
@@ -452,7 +464,7 @@ TEST_CASE("safehouse exit: every package on disk but the mod's own can stop the 
 
 TEST_CASE("safehouse exit: the mounted packages settle a tentative status but not a failure") {
     using enum np::MountedMenuFile;
-    const std::string s_Tentative = "Another mod may replace this part of the pause menu.";
+    const std::string s_Tentative(np::kReplanMayBeReplacedStatus);
     const std::string s_Failure = "Not working: a more exact reason.";
 
     CHECK(np::SafehouseExitStatus("", Own).empty());

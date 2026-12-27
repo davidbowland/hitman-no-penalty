@@ -249,8 +249,7 @@ void NoPenalty::InstallSafehouseExitUnguarded() {
     for (const int s_Number : s_Overriders)
         LogTo(kTopic, "safehouse exit: {} also changes replan.json and loads after NoPenalty's", OwnFileName(s_Number));
 
-    SetSafehouseExitStatus(
-        s_Overriders.empty() ? "" : "Another mod may replace this part of the pause menu and hide Exit to Safehouse.");
+    SetSafehouseExitStatus(std::string(s_Overriders.empty() ? std::string_view() : np::kReplanMayBeReplacedStatus));
 
     const bool s_MenuPackageInstalled = m_PatchLevelTarget.load() == np::kPauseRestartPatch;
     std::vector<int> s_Others = np::OtherPatchesForSafehouseExit(s_Change.scans, s_MenuPackageInstalled);

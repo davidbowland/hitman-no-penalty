@@ -67,9 +67,14 @@ enum class MountedMenuFile : uint8_t {
 // order, with or without a folder ("../runtime//chunk0patch290.rpkg").
 MountedMenuFile MountedAs(std::span<const std::string_view> p_Packages, int p_OwnPatch);
 
+// The setting's status line while a package from ReplanOverriders is on disk and
+// whether the game mounts it isn't known yet.
+inline constexpr std::string_view kReplanMayBeReplacedStatus =
+    "Another mod may replace this part of the pause menu and hide Exit to Safehouse.";
+
 // The setting's status line once p_Mounted is known, from the one shown so far:
-// empty when the item works. A "Not working" line is kept: it has the more
-// exact reason.
+// empty when the item works. Any line but kReplanMayBeReplacedStatus is a
+// failure and is kept: it has the more exact reason.
 std::string SafehouseExitStatus(std::string_view p_Current, MountedMenuFile p_Mounted);
 
 // A server response lists replan.json. If that is the blob diff list, the game

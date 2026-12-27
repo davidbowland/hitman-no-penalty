@@ -113,7 +113,7 @@ MountedMenuFile MountedAs(std::span<const std::string_view> p_Packages, int p_Ow
 }
 
 std::string SafehouseExitStatus(std::string_view p_Current, MountedMenuFile p_Mounted) {
-    if (p_Current.starts_with("Not working"))
+    if (!p_Current.empty() && p_Current != kReplanMayBeReplacedStatus)
         return std::string(p_Current);
 
     switch (p_Mounted) {
