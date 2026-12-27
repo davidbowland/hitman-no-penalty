@@ -243,9 +243,11 @@ private:
     // The updater (UpdateGlue.cpp; Update.h has the rest). The [settings] key holding the version the player
     // last saw a notice for.
     static constexpr std::string_view kLastVersionKey = "last_version";
-    // For testing the updater, an undocumented [settings] key: the version the update check compares the newest
-    // release against, in place of this build's ("1.3.8" is offered 1.4.0).
+    // For testing the updater (README.md), a [settings] key the mod never writes: the version the update check
+    // compares the channel's release against, in place of this build's ("1.3.8" is offered 1.4.0).
     static constexpr std::string_view kTestVersionKey = "test_current_version";
+    // The [settings] key holding m_GoBackToStable, written only when it changes (SaveGoBack).
+    static constexpr std::string_view kGoBackKey = "go_back_to_stable";
     struct UpdateShared {
         np::UpdateStatus status = np::UpdateStatus::Off;
         std::optional<np::UpdateManifest> release; // the channel's newest release, once checked
@@ -256,12 +258,22 @@ private:
     void InitUpdates(bool p_ExistingInstall);
     void StopUpdates();
     // Runs the check (p_Install false) or the install on m_UpdateThread, unless one is running; false when one is.
+    // Nothing on that thread may read or write the ini (GetSetting, SetSetting), only the settings' atomics: the SDK
+    // can hold its settings lock while it unloads the mod, and ~NoPenalty waits for the thread.
     bool StartUpdateWork(bool p_Install);
-    // Returns the channel it checked.
+    // Returns the channel it checked. Installs the release itself when auto_update is on or the player asked to go
+    // back to it.
     uint8_t RunUpdateCheck(const std::stop_token& p_Stop);
     void RunUpdateInstall(const std::stop_token& p_Stop);
     void SetUpdateStatus(np::UpdateStatus p_Status, std::string p_Error = {}, bool p_DllMissing = false);
     UpdateShared UpdateSnapshot();
+    // Render thread, each frame and when the dropdown changes the request: writes m_GoBackToStable to the ini when it
+    // differs from the value last read or last tried to write. A failed write is logged, and not tried again until the value
+    // changes.
+    void SaveGoBack();
+    // There is a checked release, and it's older than the version the check compares with: only a player who asked to
+    // go back to Stable is shown one.
+    bool ReleaseIsOlder(const UpdateShared& p_Update) const;
     static std::string ReleaseUrl(const np::Version& p_Version);
     // Opens p_Url (ASCII) in the browser; false when it can't. A failure is logged as "<p_Tag>: couldn't open
     // <p_What> (error N)", never with p_Url itself: the bug form's link carries the player's description.
@@ -482,6 +494,11 @@ private:
     np::Version m_CheckVersion;
     std::optional<np::Version> m_SdkVersion;
     bool m_JustUpdated = false;
+    // The player picked Stable while on Beta, and that isn't settled yet: the next check of the Stable channel installs
+    // its release even when it's older. The render thread sets or cancels it; the updater thread settles it.
+    std::atomic<bool> m_GoBackToStable = false;
+    bool m_SavedGoBack =
+        false; // render thread, after InitUpdates: go_back_to_stable as last read or last tried to write
     // Written by the updater thread, read by the overlay.
     std::mutex m_UpdateMutex;
     UpdateShared m_Update;

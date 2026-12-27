@@ -238,7 +238,7 @@ bool NoPenalty::OpenUrl(std::string_view p_Tag, std::string_view p_What, const s
     return true;
 }
 
-// Init: the versions, last session's leftovers, and the start-up check.
+// Init: the versions, a saved request to go back to Stable, last session's leftovers, and the start-up check.
 void NoPenalty::InitUpdates(bool p_ExistingInstall) {
     m_Version = np::ParseVersion(NP_VERSION).value_or(np::Version {});
     m_SdkVersion = np::ParseVersion(SDKVersion());
@@ -256,6 +256,13 @@ void NoPenalty::InitUpdates(bool p_ExistingInstall) {
             LogError("updates: ignoring {} = '{}': not a version", kTestVersionKey, s_Test);
         }
     }
+
+    if (HasSetting(kSettings, kGoBackKey))
+        m_SavedGoBack = GetSettingBool(kSettings, kGoBackKey, false);
+
+    // On Beta there is no request: the ini was edited, or a cancellation wasn't saved. SaveGoBack then writes false.
+    m_GoBackToStable.store(m_SavedGoBack &&
+                           static_cast<np::UpdateChannel>(m_UpdateChannel.load()) == np::UpdateChannel::Stable);
 
     std::optional<std::string> s_Stored;
 
@@ -282,10 +289,11 @@ void NoPenalty::InitUpdates(bool p_ExistingInstall) {
     const std::filesystem::path s_Dll = np::ModFile();
     const int s_Removed = s_Dll.empty() ? 0 : np::RemoveUpdateLeftovers(s_Dll);
 
-    Log("updates: NoPenalty {}, ZHMModSDK {}, last version seen {}, channel {}{}{}", // always: updates
+    Log("updates: NoPenalty {}, ZHMModSDK {}, last version seen {}, channel {}{}{}{}", // always: updates
         np::VersionText(m_Version), m_SdkVersion ? np::VersionText(*m_SdkVersion) : "unknown",
         s_Stored ? *s_Stored : (p_ExistingInstall ? "none (an older install)" : "none (a new install)"),
         ChannelName(static_cast<np::UpdateChannel>(m_UpdateChannel.load())),
+        m_GoBackToStable.load() ? "; going back to Stable is pending" : "",
         m_JustUpdated ? "; announcing the update" : "",
         s_Removed ? fmt::format("; deleted {} file(s) left by the last update", s_Removed) : "");
 
@@ -324,6 +332,7 @@ bool NoPenalty::StartUpdateWork(bool p_Install) {
 
             uint8_t s_Now;
             bool s_AfterFailedInstall;
+            bool s_SameChannel;
             {
                 std::lock_guard s_Lock(m_UpdateMutex);
 
@@ -332,18 +341,21 @@ bool NoPenalty::StartUpdateWork(bool p_Install) {
                     m_Update.status = np::UpdateStatus::CheckFailed;
                 else if (m_Update.status == np::UpdateStatus::Downloading) {
                     m_Update.status = np::UpdateStatus::InstallFailed;
-                    m_Update.error = "Something went wrong while updating. Nothing was changed.";
+                    m_Update.error = "Something went wrong during the install. Nothing was changed.";
                     m_Update.dllMissing = false;
                 }
 
                 // A channel change after the work's last look at it isn't lost: the overlay stores the channel and
                 // reads the status under this lock, so either it saw this worker done (busy clear) and starts its
-                // own check, or this sees the new channel here and checks it.
+                // own check, or this sees the new channel here and checks it. The same goes for turning
+                // check_for_updates on, and a request to go back to Stable is stored before its channel.
                 s_Now = m_UpdateChannel.load();
                 s_AfterFailedInstall = m_Update.status == np::UpdateStatus::InstallFailed;
                 const bool s_Again = np::RecheckAfterUpdateWork(
                     s_Install, m_Update.status, m_Update.dllMissing, static_cast<np::UpdateChannel>(s_Checked),
-                    static_cast<np::UpdateChannel>(m_Update.releaseChannel), static_cast<np::UpdateChannel>(s_Now));
+                    static_cast<np::UpdateChannel>(m_Update.releaseChannel), static_cast<np::UpdateChannel>(s_Now),
+                    m_GoBackToStable.load() && m_CheckForUpdates.load());
+                s_SameChannel = s_Checked == s_Now;
 
                 if (p_Stop.stop_requested() || !s_Again) {
                     m_UpdateBusy.store(false);
@@ -354,6 +366,8 @@ bool NoPenalty::StartUpdateWork(bool p_Install) {
             if (s_AfterFailedInstall)
                 Log("updates: the old channel's release failed to install; checking the {} channel", // always: updates
                     ChannelName(static_cast<np::UpdateChannel>(s_Now)));
+            else if (s_SameChannel) // checked again only for a pending request to go back
+                Log("updates: going back to Stable is still pending after the check; checking again"); // always: updates
             else
                 Log("updates: the channel changed as the check finished; checking the {} channel", // always: updates
                     ChannelName(static_cast<np::UpdateChannel>(s_Now)));
@@ -430,7 +444,14 @@ uint8_t NoPenalty::RunUpdateCheck(const std::stop_token& p_Stop) {
 
     const std::string s_Newest = np::VersionText(s_Release->version);
 
-    switch (np::DecideUpdate(m_CheckVersion, *s_Release, m_SdkVersion)) {
+    const bool s_GoBack =
+        static_cast<np::UpdateChannel>(s_Asked) == np::UpdateChannel::Stable && m_GoBackToStable.load();
+
+    // Nothing older to go back to: the request is settled, and a newer release follows the ordinary update rules.
+    if (s_GoBack && np::CheckSettlesGoBack(m_CheckVersion, s_Release->version))
+        m_GoBackToStable.store(false);
+
+    switch (np::DecideUpdate(m_CheckVersion, *s_Release, m_SdkVersion, s_GoBack)) {
         case np::UpdateOffer::UpToDate:
             Log("updates: up to date on the {} channel (the newest release is {})", s_ChannelName, // always: updates
                 s_Newest);
@@ -441,6 +462,20 @@ uint8_t NoPenalty::RunUpdateCheck(const std::stop_token& p_Stop) {
             Log("updates: {} is out on the {} channel but needs ZHMModSDK {} or newer", // always: updates
                 s_Newest, s_ChannelName, np::VersionText(s_Release->minSdk));
             SetUpdateStatus(np::UpdateStatus::NeedsSdk);
+            return s_Asked;
+
+        case np::UpdateOffer::GoBack:
+            // The request stands, so turning check_for_updates on again starts a check that goes back.
+            if (!m_CheckForUpdates.load()) {
+                Log("updates: not going back to {}: check_for_updates is off", s_Newest); // always: updates
+                SetUpdateStatus(np::UpdateStatus::Off);
+                return s_Asked;
+            }
+
+            // Whatever auto_update says: picking Stable asked for it.
+            Log("updates: going back to {} on the {} channel; installing it", s_Newest, // always: updates
+                s_ChannelName);
+            RunUpdateInstall(p_Stop);
             return s_Asked;
 
         case np::UpdateOffer::Available: break;
@@ -460,9 +495,11 @@ uint8_t NoPenalty::RunUpdateCheck(const std::stop_token& p_Stop) {
 
 void NoPenalty::RunUpdateInstall(const std::stop_token& p_Stop) {
     std::optional<np::UpdateManifest> s_Release;
+    np::UpdateChannel s_ReleaseChannel;
     {
         std::lock_guard s_Lock(m_UpdateMutex);
         s_Release = m_Update.release;
+        s_ReleaseChannel = static_cast<np::UpdateChannel>(m_Update.releaseChannel);
     }
 
     if (!s_Release)
@@ -505,19 +542,25 @@ void NoPenalty::RunUpdateInstall(const std::stop_token& p_Stop) {
         s_Dll, std::span(reinterpret_cast<const uint8_t*>(s_Response.body.data()), s_Response.body.size()));
 
     if (!s_Result.ok && s_Result.dllMissing)
-        return s_Fail(fmt::format("{}; and {} couldn't be renamed back", s_Result.error,
-                                  np::UpdateOldPath(s_Dll).filename().string()),
-                      fmt::format("Couldn't finish the update. Before you start the game again, rename {} in the "
-                                  "Retail\\mods folder to {}.",
-                                  np::UpdateOldPath(s_Dll).filename().string(), s_Dll.filename().string()),
-                      true);
+        return s_Fail(
+            fmt::format("{}; and {} couldn't be renamed back", s_Result.error,
+                        np::UpdateOldPath(s_Dll).filename().string()),
+            fmt::format("Couldn't finish installing NoPenalty {}. Before you start the game again, rename {} in "
+                        "the Retail\\mods folder to {}.",
+                        s_Version, np::UpdateOldPath(s_Dll).filename().string(), s_Dll.filename().string()),
+            true);
 
     if (!s_Result.ok)
-        return s_Fail(s_Result.error,
-                      fmt::format("Couldn't install the update: {}. Nothing was changed.", s_Result.error));
+        return s_Fail(s_Result.error, fmt::format("Couldn't install NoPenalty {}: {}. Nothing was changed.", s_Version,
+                                                  s_Result.error));
 
     // Before the log line: the swap is done whatever the log does.
     SetUpdateStatus(np::UpdateStatus::Installed);
+
+    // A beta that finishes installing after the player picked Stable leaves the request for the next game start.
+    if (s_ReleaseChannel == np::UpdateChannel::Stable)
+        m_GoBackToStable.store(false);
+
     Log("updates: installed {} as {}; it runs from the next game start", s_Version, // always: updates
         s_Dll.filename().string());
 }

@@ -35,7 +35,7 @@ Works on Windows, and on Linux and the Steam Deck through Proton.
 
 ### Updating
 
-NoPenalty checks for updates when the game starts. Install them with one click in its menu, or turn on automatic updates. Under **Update channel**, choose **Stable** for tested releases only, or **Beta** for every change as soon as it's made.
+NoPenalty checks for updates when the game starts. Install them with one click in its menu, or turn on automatic updates. Under **Update channel**, choose **Stable** for tested releases only, or **Beta** for every change as soon as it's made. Switching from Beta to Stable downloads and installs the newest stable release if your version is newer, and it runs from the next game start.
 
 ### Uninstalling
 
@@ -100,11 +100,12 @@ Environment variables override `local.env`.
 
 ### Testing the updater
 
-The updater only offers a release newer than the build, so fake an older version: `scripts/ini-set.sh nopenalty.ini settings test_current_version=0.9.0`. The next check treats the build as 0.9.0 and offers the channel's release: click **Update** in the mod's menu, or with `auto_update` on, it installs at start-up.
+The updater offers a release newer than the build, so fake an older version: `scripts/ini-set.sh nopenalty.ini settings test_current_version=0.9.0`. The next check treats the build as 0.9.0 and offers the channel's release: click **Update** in the mod's menu, or with `auto_update` on, it installs at start-up.
 
 - **Stable** checks the release marked Latest. **Beta** checks `beta-channel`, the newest release of either kind. Switch in the mod's menu, or with `scripts/ini-set.sh nopenalty.ini settings update_channel=beta`.
+- To test going back to Stable, set `test_current_version=99.0.0`, start the game on **Beta**, then pick **Stable** in the mod's menu. The newest stable release installs, whatever `auto_update` says. Setting `update_channel=stable` in the ini doesn't go back. The `[settings]` key `go_back_to_stable` is `true` from the pick until that release is installed, a check finds it isn't older, or you pick **Beta** again.
 - The log's `updates:` lines (`scripts/fetch-log.sh`) name the channel and the result.
-- Clear the override afterward, or the next start offers or installs that release again: `scripts/ini-set.sh nopenalty.ini settings test_current_version=`. Reset `update_channel` and `auto_update` too if you changed them.
+- Clear the override afterward (with `0.9.0`, the next start offers or installs that release again; with `99.0.0`, no update is ever offered): `scripts/ini-set.sh nopenalty.ini settings test_current_version=`. Reset `update_channel` and `auto_update` too if you changed them.
 
 ### Continuous integration
 

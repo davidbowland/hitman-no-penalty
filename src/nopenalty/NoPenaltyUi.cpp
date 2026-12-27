@@ -43,6 +43,13 @@ constexpr const char* kShowdownBody =
 
 constexpr const char* kSdkReleases = "https://github.com/OrfeasZ/ZHMModSDK/releases";
 
+// Under a Beta release that is downloading, or installed and waiting for a restart, when the player has picked Stable.
+constexpr const char* kStableNext =
+    "You picked Stable. If this version is newer than the stable one, the next game start goes back, and the stable "
+    "version runs from the start after that.";
+// Under an older stable release in the same states, when the player has picked Beta.
+constexpr const char* kBetaNext = "You picked Beta. The next game start checks for the newest beta.";
+
 // A setting row with no start-up status line.
 const std::string kNoStatus;
 
@@ -107,7 +114,8 @@ const std::array<NoPenalty::NpSetting, 17> NoPenalty::kNpSettings {{
      "Check for updates",
      "Each time the game starts (and when you turn this on), NoPenalty asks GitHub whether a newer version is out. "
      "If one is, it tells you on your first safehouse visit and at the top of this window, where you can install "
-     "it. Nothing is downloaded unless you choose to update or turn on \"Install updates automatically\".",
+     "it. Nothing is downloaded unless you choose to update, turn on \"Install updates automatically\", or switch "
+     "from Beta to Stable.",
      true,
      true,
      13,
@@ -118,7 +126,8 @@ const std::array<NoPenalty::NpSetting, 17> NoPenalty::kNpSettings {{
      nullptr,
      "Update channel",
      "Stable delivers full releases that have had time to be tested. Beta delivers every change as soon as it's "
-     "made: fixes and features arrive sooner, with a little more risk.",
+     "made: fixes and features arrive sooner, with a little more risk. Switching from Beta to Stable downloads and "
+     "installs the newest stable release if your version is newer. It runs from the next game start.",
      false,
      true,
      14,
@@ -212,6 +221,8 @@ void NoPenalty::OnDrawMenu() {
 }
 
 void NoPenalty::OnDrawUI(bool p_HasFocus) {
+    // First: what the updater thread settled is saved as soon as it can be.
+    SaveGoBack();
     CheckRestartWatchdog();
     CheckExitGuardTimers();
     CheckEndScreen();
@@ -293,6 +304,21 @@ bool NoPenalty::DrawShowdownNotice() {
     return true;
 }
 
+void NoPenalty::SaveGoBack() {
+    const bool s_GoBack = m_GoBackToStable.load();
+
+    if (s_GoBack == m_SavedGoBack)
+        return;
+
+    // First, so a write that fails isn't tried again every frame.
+    m_SavedGoBack = s_GoBack;
+    GuardedHook("updates: saving go_back_to_stable", [&] { SetSettingBool(kSettings, kGoBackKey, s_GoBack); });
+}
+
+bool NoPenalty::ReleaseIsOlder(const UpdateShared& p_Update) const {
+    return p_Update.release && p_Update.release->version < m_CheckVersion;
+}
+
 // The notice for the first safehouse visit of the session, picked once the updater has settled.
 void NoPenalty::CheckUpdateNotice() {
     if (m_UpdateNoticePicked || !m_SafehousePlaying.load())
@@ -300,7 +326,7 @@ void NoPenalty::CheckUpdateNotice() {
 
     const UpdateShared s_Update = UpdateSnapshot();
     const std::optional<np::UpdateNotice> s_Notice =
-        np::PickUpdateNotice(s_Update.status, m_AutoUpdate.load(), m_JustUpdated);
+        np::PickUpdateNotice(s_Update.status, m_AutoUpdate.load() || ReleaseIsOlder(s_Update), m_JustUpdated);
 
     if (!s_Notice)
         return;
@@ -365,16 +391,30 @@ void NoPenalty::DrawUpdateNotice() {
     }
 }
 
-// The box at the top of the window while there is an update to offer, under way, done or failed.
+// The box at the top of the window while there is an update to offer, under way, done or failed, a check for going back
+// to Stable is running or failed, or this is the first session on a newer version.
 void NoPenalty::DrawUpdateSection() {
     const UpdateShared s_Update = UpdateSnapshot();
-    const np::UpdateSection s_Section = np::PickUpdateSection(s_Update.status, m_JustUpdated);
+    const bool s_Checks = m_CheckForUpdates.load();
+    // Only with update checks on: GoBackWaiting's button contacts GitHub.
+    const bool s_GoBack = m_GoBackToStable.load() && s_Checks;
+    const np::UpdateSection s_Section = np::PickUpdateSection(s_Update.status, m_JustUpdated, s_GoBack);
 
     if (s_Section == np::UpdateSection::Hidden)
         return;
 
     const std::string s_Newest = s_Update.release ? np::VersionText(s_Update.release->version) : std::string();
     const std::string s_Current = np::VersionText(m_Version);
+    const bool s_Older = ReleaseIsOlder(s_Update);
+    // The other channel was picked too late to stop this install: what the next game start does. Null when there's
+    // nothing to say.
+    const char* s_NextStart = nullptr;
+
+    if (s_GoBack && static_cast<np::UpdateChannel>(s_Update.releaseChannel) == np::UpdateChannel::Beta)
+        s_NextStart = kStableNext;
+    else if (s_Older && s_Checks && static_cast<np::UpdateChannel>(m_UpdateChannel.load()) == np::UpdateChannel::Beta)
+        s_NextStart = kBetaNext;
+
     const ImVec4 s_Disabled = ImGui::GetStyle().Colors[ImGuiCol_TextDisabled];
     const bool s_Good = s_Section == np::UpdateSection::Installed || s_Section == np::UpdateSection::JustUpdated;
     const ImVec4& s_Color = s_Good ? kGreenColor : kAmberColor;
@@ -407,19 +447,28 @@ void NoPenalty::DrawUpdateSection() {
             case np::UpdateSection::Downloading: {
                 const uint64_t s_Received = m_UpdateReceived.load();
                 const uint64_t s_Total = std::max<uint64_t>(m_UpdateTotal.load(), 1);
-                CalloutHeading(s_Color, ICON_MD_SYSTEM_UPDATE, "Updating", p_Width);
+                CalloutHeading(s_Color, ICON_MD_SYSTEM_UPDATE, s_Older ? "Going back to Stable" : "Updating", p_Width);
                 np::WrappedText(fmt::format("Downloading NoPenalty {}...", s_Newest), p_Width);
                 ImGui::ProgressBar(static_cast<float>(std::min(s_Received, s_Total)) / static_cast<float>(s_Total),
                                    ImVec2(p_Width, 0.0f),
                                    fmt::format("{} of {}", Megabytes(s_Received), Megabytes(s_Total)).c_str());
+
+                if (s_NextStart)
+                    np::WrappedText(s_NextStart, p_Width);
+
                 break;
             }
 
             case np::UpdateSection::Installed:
-                CalloutHeading(s_Color, ICON_MD_CHECK_CIRCLE, "Update installed", p_Width);
+                CalloutHeading(s_Color, ICON_MD_CHECK_CIRCLE, s_Older ? "Stable version installed" : "Update installed",
+                               p_Width);
                 np::WrappedText(
                     fmt::format("NoPenalty {} has been installed. Restart the game to start using it.", s_Newest),
                     p_Width);
+
+                if (s_NextStart)
+                    np::WrappedText(s_NextStart, p_Width);
+
                 break;
 
             case np::UpdateSection::NeedsSdk:
@@ -439,7 +488,8 @@ void NoPenalty::DrawUpdateSection() {
                 break;
 
             case np::UpdateSection::Failed:
-                CalloutHeading(s_Color, ICON_MD_ERROR_OUTLINE, "Update failed", p_Width);
+                CalloutHeading(s_Color, ICON_MD_ERROR_OUTLINE, s_Older ? "Couldn't go back to Stable" : "Update failed",
+                               p_Width);
                 np::WrappedText(s_Update.error, p_Width);
 
                 // Not after a failure that left the DLL renamed: the message says how to put it back.
@@ -456,6 +506,25 @@ void NoPenalty::DrawUpdateSection() {
 
                 if (ImGui::TextLink(fmt::format("What's new in {}", s_Current).c_str()))
                     OpenUrl("updates", "the release notes", ReleaseUrl(m_Version));
+
+                break;
+
+            case np::UpdateSection::GoBackChecking:
+                CalloutHeading(s_Color, ICON_MD_SYSTEM_UPDATE, "Going back to Stable", p_Width);
+                np::WrappedText("Checking for the newest stable release...", p_Width);
+                break;
+
+            case np::UpdateSection::GoBackWaiting:
+                CalloutHeading(s_Color, ICON_MD_ERROR_OUTLINE, "Couldn't check for the stable version", p_Width);
+                np::WrappedText(fmt::format("You still have NoPenalty {}. Check your connection and try again, or "
+                                            "NoPenalty tries again at the next game start.",
+                                            np::VersionText(m_CheckVersion)),
+                                p_Width);
+
+                if (ImGui::Button(ICON_MD_REFRESH " Try again") && m_SettingsDebounce.Accept(ImGui::GetTime())) {
+                    Log("updates: the check of the stable channel retried in the overlay"); // always: updates
+                    StartUpdateWork(false);
+                }
 
                 break;
 
@@ -606,16 +675,23 @@ void NoPenalty::DrawSettingRows(NpSection p_Section) {
                 SetSettingBool(kSettings, s_Setting.key, s_On);
                 m_SettingValues[std::string(s_Setting.key)] = s_On;
 
-                if (s_Setting.live && s_Setting.value)
-                    (this->*s_Setting.value).store(s_On);
+                // Stored and the updater's status read under the lock its worker decides under (StartUpdateWork), so
+                // turning Check for updates on as a check ends is never missed.
+                np::UpdateStatus s_UpdateStatus;
+                {
+                    std::lock_guard s_Lock(m_UpdateMutex);
+
+                    if (s_Setting.live && s_Setting.value)
+                        (this->*s_Setting.value).store(s_On);
+
+                    s_UpdateStatus = m_Update.status;
+                }
 
                 if (s_Setting.topic)
                     np::SetLogTopicOn(*s_Setting.topic, s_On);
 
                 // Turning an update setting on acts now rather than at the next game start: Install updates
                 // automatically installs a waiting update (if Check for updates is on), and Check for updates checks.
-                const np::UpdateStatus s_UpdateStatus = UpdateSnapshot().status;
-
                 if (s_On && s_Setting.value == &NoPenalty::m_AutoUpdate && m_CheckForUpdates.load() &&
                     s_UpdateStatus == np::UpdateStatus::Available) {
                     if (StartUpdateWork(true))
@@ -740,6 +816,20 @@ bool NoPenalty::DrawSettingChoice(const NpSetting& p_Setting) {
     const bool s_Channel = p_Setting.choice == &NoPenalty::m_UpdateChannel;
     np::UpdateStatus s_Status = np::UpdateStatus::Off;
     bool s_DllMissing = false;
+
+    // Before the channel, so a check that sees the new channel sees the request too. Not stored when unchanged: the
+    // updater thread may have settled it since. Saved now, in case the game closes right after the pick.
+    if (s_Channel) {
+        const bool s_Before = m_GoBackToStable.load();
+        const bool s_After =
+            np::GoBackAfterChannelPick(s_Before, static_cast<np::UpdateChannel>(m_UpdateChannel.load()),
+                                       static_cast<np::UpdateChannel>(*s_Chosen));
+
+        if (s_After != s_Before) {
+            m_GoBackToStable.store(s_After);
+            SaveGoBack();
+        }
+    }
 
     // The channel is stored and the status read under the lock the update worker decides under (StartUpdateWork),
     // so either this sees the worker done and starts a check, or the worker sees the new channel and checks it.

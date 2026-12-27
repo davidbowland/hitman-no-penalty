@@ -6,9 +6,10 @@
 // Each release publishes manifest.json beside NoPenalty.dll (scripts/package.sh). At start-up the mod reads the
 // manifest of its update channel: on Stable the newest stable release's, on Beta the newest release's of either
 // kind (the beta-channel release holds a copy of it). When its version is newer, the player is told, and the DLL
-// is downloaded, checked against the manifest's size and SHA-256, and swapped in. Windows keeps a loaded DLL's
-// file from being overwritten but not from being renamed, so the running DLL is renamed to NoPenalty.dll.old and
-// the new one takes its name; the next start loads it and deletes the .old file.
+// is downloaded, checked against the manifest's size and SHA-256, and swapped in. An older version is installed the
+// same way only when the player asked for it by picking Stable while on Beta (going back). Windows keeps a loaded
+// DLL's file from being overwritten but not from being renamed, so the running DLL is renamed to NoPenalty.dll.old
+// and the new one takes its name; the next start loads it and deletes the .old file.
 
 #include "SettingChoice.h"
 
@@ -67,13 +68,23 @@ std::optional<UpdateManifest> ParseUpdateManifest(std::string_view p_Json, std::
 // What the newest release means for this install. p_Sdk is the running ZHMModSDK's version, empty when unknown
 // (then not checked).
 enum class UpdateOffer : uint8_t {
-    UpToDate, // the release is not newer
+    UpToDate, // the same version, or an older one the player didn't ask to go back to
     Available,
-    NeedsSdk, // newer, but it needs a newer ZHMModSDK
+    NeedsSdk, // newer, or older and asked for, but it needs a newer ZHMModSDK
+    GoBack,   // older, and the player asked to go back to it
 };
 
-UpdateOffer DecideUpdate(const Version& p_Current, const UpdateManifest& p_Release,
-                         const std::optional<Version>& p_Sdk);
+// p_GoBack: the player asked to go back to the channel's release, even when it's older than p_Current.
+UpdateOffer DecideUpdate(const Version& p_Current, const UpdateManifest& p_Release, const std::optional<Version>& p_Sdk,
+                         bool p_GoBack);
+
+// Whether a check that found p_Release on Stable settles the request to go back: it isn't older than p_Current, so
+// there's nothing to go back to. Every UpToDate settles it, or RecheckAfterUpdateWork would check again without end.
+bool CheckSettlesGoBack(const Version& p_Current, const Version& p_Release);
+
+// Whether the request to go back to Stable stands after the player picks p_To with p_From in use. p_Requested: it
+// stood before. Picking Beta cancels it, picking Stable while on Beta makes it, and picking Stable again keeps it.
+bool GoBackAfterChannelPick(bool p_Requested, UpdateChannel p_From, UpdateChannel p_To);
 
 // The digest as 64 lower-case hex digits.
 std::string HexDigest(std::span<const uint8_t> p_Digest);
@@ -104,12 +115,14 @@ enum class UpdateNotice : uint8_t {
     Available, // a newer version is out
     Installed, // installed this session: restart to use it
     Updated,   // this is the first session on a newer version
-    Attention, // a newer ZHMModSDK is needed, or auto-update couldn't install: the settings window says why
+    Attention, // a newer ZHMModSDK is needed, or an install started without the Update button failed: the settings
+               // window says why
 };
 
 // The notice for the first safehouse visit, or empty while the updater is still checking or downloading (asked
-// again later). p_JustUpdated: this session runs a newer version than the player last saw a notice for.
-std::optional<UpdateNotice> PickUpdateNotice(UpdateStatus p_Status, bool p_AutoUpdate, bool p_JustUpdated);
+// again later). p_StartsItself: the install started without the Update button (auto_update, or going back to
+// Stable). p_JustUpdated: this session runs a newer version than the player last saw a notice for.
+std::optional<UpdateNotice> PickUpdateNotice(UpdateStatus p_Status, bool p_StartsItself, bool p_JustUpdated);
 
 // What the settings window's update section shows; Hidden: nothing.
 enum class UpdateSection : uint8_t {
@@ -120,19 +133,27 @@ enum class UpdateSection : uint8_t {
     NeedsSdk,
     Failed,
     JustUpdated,
+    GoBackChecking, // going back to Stable, and still checking for its release
+    GoBackWaiting,  // the check failed, so going back to Stable waits for the next one
 };
 
-UpdateSection PickUpdateSection(UpdateStatus p_Status, bool p_JustUpdated);
+// p_GoBack: the player asked to go back to Stable, that isn't settled yet, and check_for_updates is on.
+UpdateSection PickUpdateSection(UpdateStatus p_Status, bool p_JustUpdated, bool p_GoBack);
 
 // Whether a channel change is checked at once: the updater shows a finished check, or a failed install that left
 // the DLL in place. Not while it checks or downloads, after an install, or while it says how to put the DLL back.
 bool ChannelChangeChecksNow(UpdateStatus p_Status, bool p_DllMissing);
 
-// Whether the update worker checks again as its check (p_WasInstall false) or install ends, because the channel
-// moved on: a finished check of p_Checked, or a failed install (DLL in place) of p_ReleaseChannel's release, when
-// p_Now differs. A check leaves the channels matching, so this can't repeat.
+// Whether the update worker checks again as its check (p_WasInstall false) or install ends:
+// - The channel moved on: a finished check of p_Checked, or a failed install (DLL in place) of p_ReleaseChannel's
+//   release, when p_Now differs. A check leaves the channels matching.
+// - A check ended with p_Now Stable and p_GoBack true (the request to go back to Stable stands, and
+//   check_for_updates is on). UpToDate: the request came as the check finished, so the check never saw it. Off:
+//   check_for_updates was off when the check found an older release, and is on again. The repeated check sees the
+//   request, and settles it, installs, or ends in another status.
+// So this repeats only if the player changes a setting again.
 bool RecheckAfterUpdateWork(bool p_WasInstall, UpdateStatus p_Status, bool p_DllMissing, UpdateChannel p_Checked,
-                            UpdateChannel p_ReleaseChannel, UpdateChannel p_Now);
+                            UpdateChannel p_ReleaseChannel, UpdateChannel p_Now, bool p_GoBack);
 
 // p_Dll with ".old" or ".new" added ("NoPenalty.dll.old").
 std::filesystem::path UpdateOldPath(const std::filesystem::path& p_Dll);
