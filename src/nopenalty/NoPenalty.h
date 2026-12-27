@@ -258,8 +258,8 @@ private:
     void InitUpdates(bool p_ExistingInstall);
     void StopUpdates();
     // Runs the check (p_Install false) or the install on m_UpdateThread, unless one is running; false when one is.
-    // Nothing on that thread may read or write a setting: the SDK can hold its settings lock while it unloads the
-    // mod, and ~NoPenalty waits for the thread.
+    // Nothing on that thread may read or write the ini (GetSetting, SetSetting), only the settings' atomics: the SDK
+    // can hold its settings lock while it unloads the mod, and ~NoPenalty waits for the thread.
     bool StartUpdateWork(bool p_Install);
     // Returns the channel it checked. Installs the release itself when auto_update is on or the player asked to go
     // back to it.
