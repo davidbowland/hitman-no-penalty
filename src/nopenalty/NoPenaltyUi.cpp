@@ -368,7 +368,7 @@ void NoPenalty::DrawUpdateNotice() {
 // The box at the top of the window while there is an update to offer, under way, done or failed.
 void NoPenalty::DrawUpdateSection() {
     const UpdateShared s_Update = UpdateSnapshot();
-    const np::UpdateSection s_Section = np::PickUpdateSection(s_Update.status, m_JustUpdated);
+    const np::UpdateSection s_Section = np::PickUpdateSection(s_Update.status, m_JustUpdated, false);
 
     if (s_Section == np::UpdateSection::Hidden)
         return;
@@ -459,6 +459,8 @@ void NoPenalty::DrawUpdateSection() {
 
                 break;
 
+            case np::UpdateSection::GoBackChecking:
+            case np::UpdateSection::GoBackWaiting:
             case np::UpdateSection::Hidden: break;
         }
     });

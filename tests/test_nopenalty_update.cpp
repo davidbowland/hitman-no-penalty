@@ -157,18 +157,52 @@ TEST_CASE("update: ParseUpdateManifest refuses control characters as it does esc
     CHECK(np::ParseUpdateManifest(Manifest()).has_value());
 }
 
-TEST_CASE("update: DecideUpdate offers only a newer release the SDK can run") {
+TEST_CASE("update: DecideUpdate offers only a newer release the SDK can run unless going back") {
     const Version s_Current {1, 5, 0};
 
-    CHECK(np::DecideUpdate(s_Current, Release({1, 4, 0}), Version {4, 2, 1}) == np::UpdateOffer::UpToDate);
-    CHECK(np::DecideUpdate(s_Current, Release({1, 5, 0}), Version {4, 2, 1}) == np::UpdateOffer::UpToDate);
-    CHECK(np::DecideUpdate(s_Current, Release({1, 6, 0}), Version {4, 2, 1}) == np::UpdateOffer::Available);
-    CHECK(np::DecideUpdate(s_Current, Release({1, 6, 0}, {4, 3, 0}), Version {4, 2, 1}) == np::UpdateOffer::NeedsSdk);
-    CHECK(np::DecideUpdate(s_Current, Release({1, 6, 0}, {4, 3, 0}), Version {4, 3, 0}) == np::UpdateOffer::Available);
+    CHECK(np::DecideUpdate(s_Current, Release({1, 4, 0}), Version {4, 2, 1}, false) == np::UpdateOffer::UpToDate);
+    CHECK(np::DecideUpdate(s_Current, Release({1, 5, 0}), Version {4, 2, 1}, false) == np::UpdateOffer::UpToDate);
+    CHECK(np::DecideUpdate(s_Current, Release({1, 6, 0}), Version {4, 2, 1}, false) == np::UpdateOffer::Available);
+    CHECK(np::DecideUpdate(s_Current, Release({1, 6, 0}, {4, 3, 0}), Version {4, 2, 1}, false) ==
+          np::UpdateOffer::NeedsSdk);
+    CHECK(np::DecideUpdate(s_Current, Release({1, 6, 0}, {4, 3, 0}), Version {4, 3, 0}, false) ==
+          np::UpdateOffer::Available);
     // An SDK version that couldn't be read isn't held against the release.
-    CHECK(np::DecideUpdate(s_Current, Release({1, 6, 0}, {4, 3, 0}), std::nullopt) == np::UpdateOffer::Available);
+    CHECK(np::DecideUpdate(s_Current, Release({1, 6, 0}, {4, 3, 0}), std::nullopt, false) ==
+          np::UpdateOffer::Available);
     // An older release that needs a newer SDK is still just older.
-    CHECK(np::DecideUpdate(s_Current, Release({1, 4, 0}, {9, 0, 0}), Version {4, 2, 1}) == np::UpdateOffer::UpToDate);
+    CHECK(np::DecideUpdate(s_Current, Release({1, 4, 0}, {9, 0, 0}), Version {4, 2, 1}, false) ==
+          np::UpdateOffer::UpToDate);
+}
+
+TEST_CASE("update: DecideUpdate goes back to an older release when the player asked to") {
+    const Version s_Current {1, 6, 4};
+
+    CHECK(np::DecideUpdate(s_Current, Release({1, 6, 0}), Version {4, 2, 1}, true) == np::UpdateOffer::GoBack);
+    CHECK(np::DecideUpdate(s_Current, Release({1, 6, 4}), Version {4, 2, 1}, true) == np::UpdateOffer::UpToDate);
+    CHECK(np::DecideUpdate(s_Current, Release({1, 7, 0}), Version {4, 2, 1}, true) == np::UpdateOffer::Available);
+    // The SDK is checked for an older release too, when its version is known.
+    CHECK(np::DecideUpdate(s_Current, Release({1, 6, 0}, {4, 3, 0}), Version {4, 2, 1}, true) ==
+          np::UpdateOffer::NeedsSdk);
+    CHECK(np::DecideUpdate(s_Current, Release({1, 7, 0}, {4, 3, 0}), Version {4, 2, 1}, true) ==
+          np::UpdateOffer::NeedsSdk);
+    CHECK(np::DecideUpdate(s_Current, Release({1, 6, 0}, {4, 3, 0}), std::nullopt, true) == np::UpdateOffer::GoBack);
+    CHECK(np::DecideUpdate(s_Current, Release({1, 7, 0}, {4, 3, 0}), std::nullopt, true) == np::UpdateOffer::Available);
+    // The same version needs nothing installed, whatever SDK it names.
+    CHECK(np::DecideUpdate(s_Current, Release({1, 6, 4}, {4, 3, 0}), Version {4, 2, 1}, true) ==
+          np::UpdateOffer::UpToDate);
+}
+
+TEST_CASE("update: only picking Stable while on Beta asks to go back, and picking Beta cancels it") {
+    using enum np::UpdateChannel;
+
+    for (const bool s_Requested : {false, true}) {
+        CAPTURE(s_Requested);
+        CHECK(np::GoBackAfterChannelPick(s_Requested, Beta, Stable));
+        CHECK_FALSE(np::GoBackAfterChannelPick(s_Requested, Stable, Beta));
+        CHECK_FALSE(np::GoBackAfterChannelPick(s_Requested, Beta, Beta));
+        CHECK(np::GoBackAfterChannelPick(s_Requested, Stable, Stable) == s_Requested);
+    }
 }
 
 TEST_CASE("update: ManifestPath picks each channel's manifest") {
@@ -206,10 +240,10 @@ TEST_CASE("update: PreviousVersion reads the stored version; a missing key is ne
 }
 
 TEST_CASE("update: PickUpdateNotice waits while checking or downloading") {
-    for (const bool s_Auto : {false, true}) {
+    for (const bool s_StartsItself : {false, true}) {
         for (const bool s_Just : {false, true}) {
-            CHECK_FALSE(np::PickUpdateNotice(UpdateStatus::Checking, s_Auto, s_Just).has_value());
-            CHECK_FALSE(np::PickUpdateNotice(UpdateStatus::Downloading, s_Auto, s_Just).has_value());
+            CHECK_FALSE(np::PickUpdateNotice(UpdateStatus::Checking, s_StartsItself, s_Just).has_value());
+            CHECK_FALSE(np::PickUpdateNotice(UpdateStatus::Downloading, s_StartsItself, s_Just).has_value());
         }
     }
 }
@@ -220,8 +254,9 @@ TEST_CASE("update: PickUpdateNotice follows the updater's status, else announces
     CHECK(np::PickUpdateNotice(UpdateStatus::Installed, true, false) == UpdateNotice::Installed);
     CHECK(np::PickUpdateNotice(UpdateStatus::Installed, false, true) == UpdateNotice::Installed);
 
-    // A newer SDK is needed, or auto-update couldn't install: the settings window says why. Without auto-update,
-    // an install that failed is still just an update that's available.
+    // A newer SDK is needed, or an install started without the Update button (auto_update, or going back to Stable)
+    // failed: the settings window says why. When the player chose Update, an install that failed is still just an
+    // update that's available.
     CHECK(np::PickUpdateNotice(UpdateStatus::NeedsSdk, true, false) == UpdateNotice::Attention);
     CHECK(np::PickUpdateNotice(UpdateStatus::NeedsSdk, false, false) == UpdateNotice::Attention);
     CHECK(np::PickUpdateNotice(UpdateStatus::InstallFailed, true, false) == UpdateNotice::Attention);
@@ -236,17 +271,32 @@ TEST_CASE("update: PickUpdateNotice follows the updater's status, else announces
 }
 
 TEST_CASE("update: PickUpdateSection follows the updater's status, else shows a just-updated version") {
-    CHECK(np::PickUpdateSection(UpdateStatus::Available, true) == UpdateSection::Available);
-    CHECK(np::PickUpdateSection(UpdateStatus::NeedsSdk, false) == UpdateSection::NeedsSdk);
-    CHECK(np::PickUpdateSection(UpdateStatus::Downloading, false) == UpdateSection::Downloading);
-    CHECK(np::PickUpdateSection(UpdateStatus::Installed, true) == UpdateSection::Installed);
-    CHECK(np::PickUpdateSection(UpdateStatus::InstallFailed, false) == UpdateSection::Failed);
+    CHECK(np::PickUpdateSection(UpdateStatus::Available, true, false) == UpdateSection::Available);
+    CHECK(np::PickUpdateSection(UpdateStatus::NeedsSdk, false, false) == UpdateSection::NeedsSdk);
+    CHECK(np::PickUpdateSection(UpdateStatus::Downloading, false, false) == UpdateSection::Downloading);
+    CHECK(np::PickUpdateSection(UpdateStatus::Installed, true, false) == UpdateSection::Installed);
+    CHECK(np::PickUpdateSection(UpdateStatus::InstallFailed, false, false) == UpdateSection::Failed);
 
     for (const UpdateStatus s_Status :
          {UpdateStatus::Off, UpdateStatus::Checking, UpdateStatus::CheckFailed, UpdateStatus::UpToDate}) {
         CAPTURE(static_cast<int>(s_Status));
-        CHECK(np::PickUpdateSection(s_Status, true) == UpdateSection::JustUpdated);
-        CHECK(np::PickUpdateSection(s_Status, false) == UpdateSection::Hidden);
+        CHECK(np::PickUpdateSection(s_Status, true, false) == UpdateSection::JustUpdated);
+        CHECK(np::PickUpdateSection(s_Status, false, false) == UpdateSection::Hidden);
+    }
+}
+
+TEST_CASE("update: PickUpdateSection shows the check that going back waits for, and changes nothing else") {
+    for (const bool s_Just : {false, true}) {
+        CAPTURE(s_Just);
+        CHECK(np::PickUpdateSection(UpdateStatus::Checking, s_Just, true) == UpdateSection::GoBackChecking);
+        CHECK(np::PickUpdateSection(UpdateStatus::CheckFailed, s_Just, true) == UpdateSection::GoBackWaiting);
+
+        for (const UpdateStatus s_Status :
+             {UpdateStatus::Off, UpdateStatus::UpToDate, UpdateStatus::Available, UpdateStatus::NeedsSdk,
+              UpdateStatus::Downloading, UpdateStatus::Installed, UpdateStatus::InstallFailed}) {
+            CAPTURE(static_cast<int>(s_Status));
+            CHECK(np::PickUpdateSection(s_Status, s_Just, true) == np::PickUpdateSection(s_Status, s_Just, false));
+        }
     }
 }
 
@@ -268,45 +318,87 @@ TEST_CASE("update: ChannelChangeChecksNow checks after a finished check or a fai
     }
 }
 
-TEST_CASE("update: RecheckAfterUpdateWork checks again only when the channel moved past the work's result") {
+TEST_CASE("update: RecheckAfterUpdateWork checks again when the channel moved past the work's result") {
     using np::UpdateChannel;
     constexpr UpdateChannel s_Stable = UpdateChannel::Stable;
     constexpr UpdateChannel s_Beta = UpdateChannel::Beta;
 
-    SUBCASE("a finished check of the old channel checks again") {
+    for (const bool s_GoBack : {false, true}) {
+        CAPTURE(s_GoBack);
+
+        // A finished check of the old channel checks again.
         for (const UpdateStatus s_Status :
              {UpdateStatus::UpToDate, UpdateStatus::Available, UpdateStatus::NeedsSdk, UpdateStatus::CheckFailed}) {
             CAPTURE(static_cast<int>(s_Status));
-            CHECK(np::RecheckAfterUpdateWork(false, s_Status, false, s_Stable, s_Stable, s_Beta));
-            CHECK_FALSE(np::RecheckAfterUpdateWork(false, s_Status, false, s_Beta, s_Stable, s_Beta));
+            CHECK(np::RecheckAfterUpdateWork(false, s_Status, false, s_Stable, s_Stable, s_Beta, s_GoBack));
+            CHECK(np::RecheckAfterUpdateWork(false, s_Status, false, s_Beta, s_Beta, s_Stable, s_GoBack));
+            CHECK_FALSE(np::RecheckAfterUpdateWork(false, s_Status, false, s_Beta, s_Stable, s_Beta, s_GoBack));
         }
-    }
 
-    SUBCASE("a failed install of the old channel's release checks the new one, after a check or an install") {
+        // A failed install of the old channel's release checks the new one, after a check or an install.
         for (const bool s_WasInstall : {false, true}) {
             CAPTURE(s_WasInstall);
             CHECK(np::RecheckAfterUpdateWork(s_WasInstall, UpdateStatus::InstallFailed, false, s_Stable, s_Stable,
-                                             s_Beta));
-            CHECK_FALSE(
-                np::RecheckAfterUpdateWork(s_WasInstall, UpdateStatus::InstallFailed, false, s_Beta, s_Beta, s_Beta));
+                                             s_Beta, s_GoBack));
+            CHECK(np::RecheckAfterUpdateWork(s_WasInstall, UpdateStatus::InstallFailed, false, s_Beta, s_Beta, s_Stable,
+                                             s_GoBack));
+            CHECK_FALSE(np::RecheckAfterUpdateWork(s_WasInstall, UpdateStatus::InstallFailed, false, s_Beta, s_Beta,
+                                                   s_Beta, s_GoBack));
+            CHECK_FALSE(np::RecheckAfterUpdateWork(s_WasInstall, UpdateStatus::InstallFailed, false, s_Stable, s_Stable,
+                                                   s_Stable, s_GoBack));
             // The steps to put the DLL back stay shown.
             CHECK_FALSE(np::RecheckAfterUpdateWork(s_WasInstall, UpdateStatus::InstallFailed, true, s_Stable, s_Stable,
-                                                   s_Beta));
+                                                   s_Beta, s_GoBack));
         }
-    }
 
-    SUBCASE("an install that didn't fail doesn't check") {
-        CHECK_FALSE(np::RecheckAfterUpdateWork(true, UpdateStatus::Installed, false, s_Stable, s_Stable, s_Beta));
-        CHECK_FALSE(np::RecheckAfterUpdateWork(false, UpdateStatus::Installed, false, s_Stable, s_Stable, s_Beta));
+        // An install that didn't fail doesn't check.
+        CHECK_FALSE(
+            np::RecheckAfterUpdateWork(true, UpdateStatus::Installed, false, s_Stable, s_Stable, s_Beta, s_GoBack));
+        CHECK_FALSE(
+            np::RecheckAfterUpdateWork(false, UpdateStatus::Installed, false, s_Stable, s_Stable, s_Beta, s_GoBack));
         // An install with nothing to install leaves the status as it was.
-        CHECK_FALSE(np::RecheckAfterUpdateWork(true, UpdateStatus::Available, false, s_Stable, s_Stable, s_Beta));
-    }
+        CHECK_FALSE(
+            np::RecheckAfterUpdateWork(true, UpdateStatus::Available, false, s_Stable, s_Stable, s_Beta, s_GoBack));
 
-    SUBCASE("a status mid-way doesn't check") {
+        // A status mid-way doesn't check.
         for (const UpdateStatus s_Status : {UpdateStatus::Off, UpdateStatus::Checking, UpdateStatus::Downloading}) {
             CAPTURE(static_cast<int>(s_Status));
-            CHECK_FALSE(np::RecheckAfterUpdateWork(false, s_Status, false, s_Stable, s_Stable, s_Beta));
+            CHECK_FALSE(np::RecheckAfterUpdateWork(false, s_Status, false, s_Stable, s_Stable, s_Beta, s_GoBack));
         }
+    }
+}
+
+TEST_CASE("update: RecheckAfterUpdateWork checks Stable again for a request to go back that the check missed") {
+    using np::UpdateChannel;
+    constexpr UpdateChannel s_Stable = UpdateChannel::Stable;
+
+    for (const UpdateStatus s_Status : {UpdateStatus::UpToDate, UpdateStatus::Off}) {
+        CAPTURE(static_cast<int>(s_Status));
+        CHECK(np::RecheckAfterUpdateWork(false, s_Status, false, s_Stable, s_Stable, s_Stable, true));
+        CHECK_FALSE(np::RecheckAfterUpdateWork(false, s_Status, false, s_Stable, s_Stable, s_Stable, false));
+        // Only a check misses it.
+        CHECK_FALSE(np::RecheckAfterUpdateWork(true, s_Status, false, s_Stable, s_Stable, s_Stable, true));
+    }
+
+    // Every other status on Stable has its own box or button; on Beta there is nothing to go back to.
+    for (const bool s_WasInstall : {false, true}) {
+        for (const bool s_DllMissing : {false, true}) {
+            for (const UpdateStatus s_Status :
+                 {UpdateStatus::Checking, UpdateStatus::CheckFailed, UpdateStatus::Available, UpdateStatus::NeedsSdk,
+                  UpdateStatus::Downloading, UpdateStatus::Installed, UpdateStatus::InstallFailed}) {
+                CAPTURE(s_WasInstall);
+                CAPTURE(s_DllMissing);
+                CAPTURE(static_cast<int>(s_Status));
+                CHECK_FALSE(np::RecheckAfterUpdateWork(s_WasInstall, s_Status, s_DllMissing, s_Stable, s_Stable,
+                                                       s_Stable, true));
+            }
+        }
+    }
+
+    for (const UpdateStatus s_Status : {UpdateStatus::UpToDate, UpdateStatus::Off}) {
+        CAPTURE(static_cast<int>(s_Status));
+        CHECK_FALSE(np::RecheckAfterUpdateWork(false, s_Status, false, UpdateChannel::Beta, UpdateChannel::Beta,
+                                               UpdateChannel::Beta, true));
     }
 }
 

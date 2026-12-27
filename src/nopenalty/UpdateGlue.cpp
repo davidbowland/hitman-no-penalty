@@ -341,9 +341,10 @@ bool NoPenalty::StartUpdateWork(bool p_Install) {
                 // own check, or this sees the new channel here and checks it.
                 s_Now = m_UpdateChannel.load();
                 s_AfterFailedInstall = m_Update.status == np::UpdateStatus::InstallFailed;
-                const bool s_Again = np::RecheckAfterUpdateWork(
-                    s_Install, m_Update.status, m_Update.dllMissing, static_cast<np::UpdateChannel>(s_Checked),
-                    static_cast<np::UpdateChannel>(m_Update.releaseChannel), static_cast<np::UpdateChannel>(s_Now));
+                const bool s_Again = np::RecheckAfterUpdateWork(s_Install, m_Update.status, m_Update.dllMissing,
+                                                                static_cast<np::UpdateChannel>(s_Checked),
+                                                                static_cast<np::UpdateChannel>(m_Update.releaseChannel),
+                                                                static_cast<np::UpdateChannel>(s_Now), false);
 
                 if (p_Stop.stop_requested() || !s_Again) {
                     m_UpdateBusy.store(false);
@@ -430,7 +431,7 @@ uint8_t NoPenalty::RunUpdateCheck(const std::stop_token& p_Stop) {
 
     const std::string s_Newest = np::VersionText(s_Release->version);
 
-    switch (np::DecideUpdate(m_CheckVersion, *s_Release, m_SdkVersion)) {
+    switch (np::DecideUpdate(m_CheckVersion, *s_Release, m_SdkVersion, false)) {
         case np::UpdateOffer::UpToDate:
             Log("updates: up to date on the {} channel (the newest release is {})", s_ChannelName, // always: updates
                 s_Newest);
@@ -443,6 +444,7 @@ uint8_t NoPenalty::RunUpdateCheck(const std::stop_token& p_Stop) {
             SetUpdateStatus(np::UpdateStatus::NeedsSdk);
             return s_Asked;
 
+        case np::UpdateOffer::GoBack:
         case np::UpdateOffer::Available: break;
     }
 
