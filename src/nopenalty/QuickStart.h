@@ -44,6 +44,10 @@ bool IsVanillaDashboard(std::string_view p_Text);
 // keeps the previous contract's.
 std::string_view SafehouseStartAccept();
 
+// The action object inside SafehouseStartAccept()'s array, for other menu
+// items that queue it (SafehouseExit.h).
+std::string_view SafehouseStartAction();
+
 // p_Text with each Freelancer tile action (open the Freelancer page) replaced by SafehouseStartAccept(),
 // or empty unless it holds exactly kFreelancerTiles of them and none of the
 // replacement. Pure text edit; the caller checks IsVanillaDashboard first.
