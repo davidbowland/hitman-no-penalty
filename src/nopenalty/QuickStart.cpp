@@ -108,7 +108,7 @@ MenuSource DecideMenuSource(std::span<const PatchScan> p_Scans, int p_OwnPatch, 
 }
 
 bool IsOwnMenuRpkg(std::span<const uint8_t> p_File) {
-    // Larger than any version of the mod's package.
+    // Larger than any version of the mod's menu package.
     if (p_File.size() > (1u << 20))
         return false;
 

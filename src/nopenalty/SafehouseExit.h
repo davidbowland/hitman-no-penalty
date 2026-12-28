@@ -1,6 +1,5 @@
 #pragma once
 
-#include "EntityIds.h"
 #include "PauseRestart.h"
 
 #include <cstddef>
@@ -12,10 +11,10 @@
 #include <vector>
 
 // The pause menu's Exit to Safehouse item in Freelancer missions (setting
-// exit_to_safehouse). It leaves the mission with Exit Mission's own actions,
+// exit_to_safehouse). It leaves the mission with Exit to Main Menu's own actions,
 // after queuing the main menu's Freelancer shortcut (SafehouseStartAction) for
 // the hub to run. The item lives in replan.json, which the pause menu includes
-// between Restart and Exit Mission and which is empty in Freelancer. The mod
+// between Restart and Exit to Main Menu and which is empty in Freelancer. The mod
 // writes its copy to a package of its own, Runtime/chunk0patch<kSafehouseExitPatch>.rpkg,
 // and only when the game's file is byte for byte the one the mod was built
 // against. Pure logic; SafehouseExitGlue.cpp does the file and engine parts.

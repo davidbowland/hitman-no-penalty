@@ -65,7 +65,7 @@ struct NewestHolder {
 
 NewestHolder FindNewestHolder(std::span<const PatchScan> p_Scans, int p_OwnPatch);
 
-// Whether to install the mod's package: only when the newest chunk0 patch below
+// Whether to install the mod's menu package: only when the newest chunk0 patch below
 // kPauseRestartPatch that holds or deletes restart.json is kVanillaRestartPatch
 // and holds it, and every package from there up could be read, so the mod's copy
 // matches the game's current file. Packages above the mod's that hold

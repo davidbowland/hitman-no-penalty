@@ -8,7 +8,7 @@
 
 namespace np {
 
-// The pause menu's Exit to Menu and Quit Game confirmations in a Freelancer mission, reworded to say what leaving
+// The pause menu's Exit to Main Menu and Quit Game confirmations in a Freelancer mission, reworded to say what leaving
 // costs with the penalty-free exit on.
 
 // The game's UI text IDs of the two messages. Exit to Safehouse's confirmation (SafehouseExit.h) uses the first too.

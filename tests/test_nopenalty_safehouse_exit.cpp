@@ -6,6 +6,8 @@
 #include "QuickStart.h"
 #include "SafehouseExit.h"
 
+#include <Glacier/Hash.h>
+
 #include <cstdint>
 #include <optional>
 #include <sstream>
@@ -210,19 +212,6 @@ np::MountedMenuFile Mounted(const std::vector<std::string_view>& p_Packages) {
     return np::MountedAs(p_Packages, np::kSafehouseExitPatch);
 }
 
-uint32_t Crc32(std::string_view p_Text) {
-    uint32_t s_Crc = 0xFFFFFFFFu;
-
-    for (const char c : p_Text) {
-        s_Crc ^= static_cast<uint8_t>(c);
-
-        for (int i = 0; i < 8; ++i)
-            s_Crc = s_Crc >> 1 ^ ((s_Crc & 1) != 0 ? 0xEDB88320u : 0u);
-    }
-
-    return ~s_Crc;
-}
-
 } // namespace
 
 TEST_CASE("safehouse exit: the patch adds one $else for Freelancer missions and keeps the rest") {
@@ -257,7 +246,7 @@ TEST_CASE("safehouse exit: unexpected shapes and an already patched file are ref
     CHECK_FALSE(np::PatchReplanJson(Patched()).has_value());
 }
 
-TEST_CASE("safehouse exit: the item asks with Exit Mission's own message") {
+TEST_CASE("safehouse exit: the item asks with Exit to Main Menu's own message") {
     const Json s_Item = Item();
 
     // Choosing it only opens the dialog.
@@ -272,7 +261,8 @@ TEST_CASE("safehouse exit: the item asks with Exit Mission's own message") {
     const std::string_view s_Description = s_Config["data"]["description"].text;
     constexpr std::string_view kLoc = "$loc ";
     REQUIRE(s_Description.starts_with(kLoc));
-    CHECK(Crc32(s_Description.substr(kLoc.size())) == np::kExitToMenuPromptId);
+    const std::string_view s_Name = s_Description.substr(kLoc.size());
+    CHECK(Hash::Crc32(s_Name.data(), s_Name.size()) == np::kExitToMenuPromptId);
 }
 
 TEST_CASE("safehouse exit: Confirm queues the shortcut for the hub, then exits; Cancel does nothing") {

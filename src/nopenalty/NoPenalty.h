@@ -149,7 +149,7 @@ private:
     void LogRestartJsonResource(std::string_view p_Where);
     void LogDashboardJsonResource();
     // One of the mod's packages holds the resource p_Hash this session (m_InstalledMenuFiles).
-    bool InstalledMenuFile(uint64_t p_Hash) const;
+    bool IsMenuFileInstalled(uint64_t p_Hash) const;
     void ScanHttpResponse(ZHttpResultDynamicObject* p_Result);
     // The Freelancer text file with the safehouse's confirmations reworded (DialogText.h).
     std::optional<np::MenuFile> PrepareDialogText(const std::vector<np::PatchScan>& p_Scans,

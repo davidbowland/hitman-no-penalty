@@ -34,7 +34,7 @@ constexpr np::LogTopic kTopic = np::LogTopic::Exit;
 
 // replan.json is about 1 KB; anything much larger is not it. Also the most
 // NoPenalty's package can be (np::IsOwnSafehouseExitRpkg).
-constexpr size_t kMaxReplanSize = 1u << 20;
+constexpr size_t kMaxReadSize = 1u << 20;
 
 struct ReplanChange {
     std::vector<np::PatchScan> scans;   // every chunk0 patch on disk but the mod's own 291
@@ -97,7 +97,7 @@ ReplanChange PrepareReplan(const fs::path& p_Runtime) {
     if (!s_In)
         return s_Skip("could not open " + s_Path.string());
 
-    const pkg::ResourceRead s_Read = pkg::ReadRpkgResource(s_In, true, np::kReplanJsonHash, kMaxReplanSize);
+    const pkg::ResourceRead s_Read = pkg::ReadRpkgResource(s_In, true, np::kReplanJsonHash, kMaxReadSize);
 
     if (!s_Read.ok)
         return s_Skip("reading replan.json from " + s_Name + " failed: " + s_Read.error);
@@ -179,7 +179,7 @@ void NoPenalty::InstallSafehouseExitUnguarded() {
     const bool s_Exists = fs::exists(s_Own, s_Error) || s_Error;
     bool s_Read = false;
     const std::vector<uint8_t> s_Current =
-        s_Exists ? pkg::ReadFileBytes(s_Own, &s_Read, kMaxReplanSize) : std::vector<uint8_t>();
+        s_Exists ? pkg::ReadFileBytes(s_Own, &s_Read, kMaxReadSize) : std::vector<uint8_t>();
 
     if (s_Exists && (!s_Read || !np::IsOwnSafehouseExitRpkg(s_Current)))
         return s_Off(s_Own.string() + " exists and is not NoPenalty's package; left alone",
@@ -271,7 +271,7 @@ void NoPenalty::LogReplanJsonResource(std::string_view p_Where) {
     m_SafehouseExitChecked = true;
 
     // Not installed: the status already says why.
-    if (!InstalledMenuFile(np::kReplanJsonHash))
+    if (!IsMenuFileInstalled(np::kReplanJsonHash))
         return;
 
     pkg::ResourceChainOut s_Out {};

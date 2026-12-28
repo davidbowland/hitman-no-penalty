@@ -1,5 +1,6 @@
 #include "SafehouseExit.h"
 
+#include "EntityIds.h"
 #include "QuickStart.h"
 
 #include <algorithm>
@@ -12,11 +13,11 @@ namespace {
 constexpr std::string_view kConditionPrefix = R"({"$if":{"$condition":)";
 constexpr std::string_view kConditionEnd = "}}";
 
-// The page pin Exit Mission fires in Freelancer. The game's replan.json has none.
+// The page pin Exit to Main Menu fires in Freelancer. The game's replan.json has none.
 constexpr std::string_view kExitPin = R"("fire-page-pin":{"name":"ExitEvergreen"})";
 
 // The menu item, up to and after the action it queues for the hub. The dialog's
-// text is Exit Mission's own (ExitPromptGlue.cpp rewords it). "onbutton" has
+// text is Exit to Main Menu's own (ExitPromptGlue.cpp rewords it). "onbutton" has
 // one entry, for Confirm: queue the action, then what exit.json does for
 // Freelancer.
 constexpr std::string_view kItemHead =

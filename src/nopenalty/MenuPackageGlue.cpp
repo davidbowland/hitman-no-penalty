@@ -130,7 +130,7 @@ bool npglue::MaxPatchLevelEnabled(const fs::path& p_Runtime) {
                               "maxpatchlevel");
 }
 
-bool NoPenalty::InstalledMenuFile(uint64_t p_Hash) const {
+bool NoPenalty::IsMenuFileInstalled(uint64_t p_Hash) const {
     return std::ranges::find(m_InstalledMenuFiles, p_Hash) != m_InstalledMenuFiles.end();
 }
 
@@ -155,9 +155,10 @@ void NoPenalty::InstallPauseRestart() {
 }
 
 // Init, before the game mounts its packages: writes (or removes) the mod's
-// patch package in Runtime and sets the patch level the partition detour
-// raises chunk0 to. The package holds every menu file NoPenalty changes but
-// replan.json (InstallSafehouseExit): restart.json (pause_restart), dashboard.json
+// menu package in Runtime and sets the patch level the partition detour
+// raises chunk0 to, which InstallSafehouseExit may then raise further. The
+// package holds every menu file NoPenalty changes but replan.json
+// (InstallSafehouseExit): restart.json (pause_restart), dashboard.json
 // (freelancer_straight_to_safehouse, PrepareQuickStart) and the Freelancer
 // text file (keep_on_abort_campaign, keep_tools_on_hardcore_toggle,
 // PrepareDialogText). Every outcome is logged; the first two files' are also
@@ -493,7 +494,7 @@ DEFINE_PLUGIN_DETOUR(NoPenalty, void*, IPackageManager_SPartitionInfo_SPartition
 
         switch (s_Raise.outcome) {
             case pkg::RaiseDecision::Outcome::NotOurs: break;
-            case pkg::RaiseDecision::Outcome::AlreadyReaches: s_Note = " (already reaches NoPenalty's package)"; break;
+            case pkg::RaiseDecision::Outcome::AlreadyReaches: s_Note = " (already reaches NoPenalty's packages)"; break;
             case pkg::RaiseDecision::Outcome::MaxPatchLevel:
                 s_Note = " (not raised: MaxPatchLevel is enabled and raises it)";
                 break;
@@ -504,16 +505,16 @@ DEFINE_PLUGIN_DETOUR(NoPenalty, void*, IPackageManager_SPartitionInfo_SPartition
                     s_Names += fmt::format("{}chunk0patch{}.rpkg", s_Names.empty() ? "" : ", ", s_Number);
 
                 s_Note = fmt::format(" (not raised to {}: that would also mount {}, which the game's own level "
-                                     "leaves out; NoPenalty's package is not mounted)",
+                                     "leaves out; none of NoPenalty's packages is mounted)",
                                      s_Target, s_Names);
                 const std::string s_Status =
                     "Not working: turning it on would also load packages the game leaves out (" + s_Names +
                     "), so the pause menu was left as it is (details in the log file).";
 
-                if (InstalledMenuFile(np::kRestartJsonHash))
+                if (IsMenuFileInstalled(np::kRestartJsonHash))
                     SetPauseRestartStatus(s_Status);
 
-                if (InstalledMenuFile(np::kReplanJsonHash)) {
+                if (IsMenuFileInstalled(np::kReplanJsonHash)) {
                     LogError(
                         "safehouse exit: not mounted: raising chunk0 from patch level {} to {} would also mount {}",
                         patchLevel, s_Target, s_Names);
@@ -580,7 +581,7 @@ void NoPenalty::LogRestartJsonResource(std::string_view p_Where) {
     LogTo(np::LogTopic::Restart, "pause restart ({}): {}", p_Where,
           ResourceChainText("restart.json", np::kRestartJsonHash, s_Out, np::kPauseRestartPatch, &s_Ours));
 
-    if (!s_Ours && InstalledMenuFile(np::kRestartJsonHash))
+    if (!s_Ours && IsMenuFileInstalled(np::kRestartJsonHash))
         SetPauseRestartStatus("Not working: NoPenalty's package was not mounted (details in the log file).");
 }
 
@@ -609,7 +610,7 @@ void NoPenalty::LogDashboardJsonResource() {
     LogTo(kQuickStartTopic, "quick start: {}",
           ResourceChainText("dashboard.json", np::kDashboardJsonHash, s_Out, np::kPauseRestartPatch, &s_Ours));
 
-    if (!s_Ours && InstalledMenuFile(np::kDashboardJsonHash))
+    if (!s_Ours && IsMenuFileInstalled(np::kDashboardJsonHash))
         SetQuickStartStatus("Not working: NoPenalty's package was not mounted (details in the log file).");
 }
 

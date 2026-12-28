@@ -154,15 +154,15 @@ const std::array<NoPenalty::NpSetting, 18> NoPenalty::kNpSettings {{
      "planning screen flashes by on the way. To see your challenges and mastery, open Freelancer from Game Modes "
      "instead.",
      true, false, 1, &NoPenalty::m_QuickStart},
-    // As the game's pause menu lists them: Restart, Exit to Safehouse, Exit Mission.
+    // As the game's pause menu lists them: Restart, Exit to Safehouse, Exit to Main Menu.
     {"pause_restart", "Pause menu", "Show Restart",
      "Brings the main game's Restart to the pause menu in Freelancer missions. Restarting costs nothing, and you "
      "start over with the gear you brought. It works in showdowns.",
      true, false, 0, &NoPenalty::m_PauseRestart},
     {"exit_to_safehouse", "Pause menu", "Show Exit to Safehouse",
-     "Adds Exit to Safehouse to the pause menu in Freelancer missions. It leaves the mission just as Exit Mission "
-     "does, with the same warning and the same effect on your merces and gear, then takes you to the safehouse. The "
-     "main menu and planning screen flash by on the way.",
+     "Adds Exit to Safehouse to the pause menu in Freelancer missions. It leaves the mission just as Exit to Main "
+     "Menu does, with the same warning and the same effect on your merces and gear, then takes you to the safehouse. "
+     "The main menu and planning screen flash by on the way.",
      true, false, 17, &NoPenalty::m_SafehouseExit},
     {"auto_arm_exit", "Pause menu", "Exit is penalty-free",
      "Leave a mission from the pause menu and you keep your merces and gear. The mission doesn't count as failed, "
