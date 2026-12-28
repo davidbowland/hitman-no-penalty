@@ -1184,6 +1184,8 @@ std::string ReportText(const ReportContext& p_Context, std::string_view p_Descri
     s_Out += "Range: " + s_Range + "\n";
     s_Out += "Where: " + p_Context.where + "\n";
     s_Out += "Show Restart: " + std::string(p_Context.pauseRestart.empty() ? "off" : p_Context.pauseRestart) + "\n";
+    s_Out +=
+        "Exit to Safehouse: " + std::string(p_Context.safehouseExit.empty() ? "off" : p_Context.safehouseExit) + "\n";
     s_Out += "Freelancer shortcut: " + std::string(p_Context.quickStart.empty() ? "off" : p_Context.quickStart) + "\n";
 
     std::vector<std::string> s_Caps;

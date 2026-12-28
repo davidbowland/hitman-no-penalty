@@ -15,7 +15,7 @@
 //   multiple of 8 | 0 u8
 namespace np {
 
-// Larger than the game's file (about 76 KB). Keeps the mod's package under IsOwnMenuRpkg's limit.
+// Larger than the game's file (about 76 KB). Keeps the mod's menu package under IsOwnMenuRpkg's limit.
 inline constexpr size_t kMaxDialogTextSize = size_t(512) << 10;
 
 struct DialogTextOptions {

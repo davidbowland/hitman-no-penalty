@@ -10,10 +10,10 @@
 #include <string_view>
 #include <vector>
 
-// Patch packages (rpkg files): NoPenalty's menu package in the game's Runtime
-// folder (chunk0patch290.rpkg) and the checks around it. Everything here is
-// pure (no engine calls, no platform calls); PatchPackageGlue.h has the engine
-// parts.
+// Patch packages (rpkg files): NoPenalty's packages in the game's Runtime folder
+// (chunk0patch290.rpkg and chunk0patch291.rpkg) and the checks around them.
+// Everything here is pure (no engine calls, no platform calls);
+// PatchPackageGlue.h has the engine parts.
 //
 // Package layout (version 1, magic GKPR, as the mod writes it):
 //   header:  "GKPR" | resource count u32 | index size u32 | info size u32 | deletion count u32 (patch packages)
@@ -26,7 +26,7 @@
 //   data:    each resource's stored bytes, in index order
 namespace pkg {
 
-// The memory sizes the game's JSON resources carry (and NoPenalty's package).
+// The memory sizes the game's JSON resources carry (and NoPenalty's packages).
 inline constexpr uint32_t kNoMemSize = 0xFFFFFFFFu;
 
 // The reference flags most of the game's brick references carry (0x1F: no
@@ -142,11 +142,11 @@ bool HoldsOnly(const ParsedPackage& p_Parsed, std::span<const uint64_t> p_Own, s
 // The partition detour's decision for one partition.
 struct RaiseDecision {
     enum class Outcome : uint8_t {
-        NotOurs,        // another partition (or the mod's package is not installed): never raised
-        AlreadyReaches, // the partition's own level already mounts the mod's package
+        NotOurs,        // another partition (or no package of the mod's is installed): never raised
+        AlreadyReaches, // the partition's own level already mounts the mod's packages
         MaxPatchLevel,  // not raised: MaxPatchLevel is enabled and raises every partition itself
         WouldUnlock,    // not raised: the raise would also mount the patches in unlocked
-        Raised,         // raised to the mod's patch number
+        Raised,         // raised to the mod's highest patch number
     };
 
     Outcome outcome = Outcome::NotOurs;
@@ -154,8 +154,8 @@ struct RaiseDecision {
     std::vector<int> unlocked; // WouldUnlock: the other patches a raise would mount
 };
 
-// Whether partition p_Index, created at p_Level, is raised to the mod's patch
-// number p_Target (0 when the mod's package is not installed).
+// Whether partition p_Index, created at p_Level, is raised to the mod's highest
+// patch number p_Target (0 when no package of the mod's is installed).
 RaiseDecision DecideRaise(int32_t p_Index, int32_t p_Level, int32_t p_OwnIndex, int p_Target,
                           std::span<const int> p_OtherPatches, bool p_MaxPatchLevel);
 

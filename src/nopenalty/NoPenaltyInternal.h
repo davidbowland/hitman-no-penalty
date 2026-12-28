@@ -15,10 +15,16 @@
 #include <cstddef>
 #include <cstdint>
 #include <exception>
+#include <filesystem>
+#include <string>
 #include <string_view>
 #include <utility>
 
 class ZDynamicObject;
+
+namespace pkg {
+struct ResourceChainOut;
+}
 
 namespace npglue {
 
@@ -80,6 +86,20 @@ void LogFaultLineOnce(std::atomic<bool>& p_Logged, np::LogTopic p_Topic, fmt::fo
     else
         LogTo(p_Topic, p_Format, std::forward<A>(p_Args)...);
 }
+
+// The mod's packages (MenuPackageGlue.cpp). The file name of the package with
+// patch number p_Patch (np::kPauseRestartPatch, np::kSafehouseExitPatch).
+std::string OwnFileName(int p_Patch);
+
+// A menu file's resource chain for the log: "<name> <hash>[ (found by scanning
+// the resource table)]: <hops>; NoPenalty's package is[ not] in the chain".
+// *p_Ours: the package with patch number p_OwnPatch is in the chain.
+std::string ResourceChainText(std::string_view p_Name, uint64_t p_Hash, const pkg::ResourceChainOut& p_Out,
+                              int p_OwnPatch, bool* p_Ours);
+
+// The SDK's MaxPatchLevel mod is enabled in mods.ini. p_Runtime is the game's
+// Runtime folder.
+bool MaxPatchLevelEnabled(const std::filesystem::path& p_Runtime);
 
 // Runs p_Body for a hook or other code the game calls into: an exception is
 // logged as an error ("<p_Name> failed: ...") and goes no further.

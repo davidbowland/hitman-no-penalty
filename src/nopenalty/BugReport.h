@@ -210,7 +210,7 @@ struct ReportContext {
     std::vector<std::pair<std::string, std::string>>
         settings; // key, value; kNpSettings order, then test_current_version when set, then go_back_to_stable
                   // while the request to go back to Stable stands
-    std::string pauseRestart, quickStart; // the overlay's status strings; empty: off
+    std::string pauseRestart, safehouseExit, quickStart; // the overlay's status strings; empty: off
     OutcomeSummary outcomes;
     std::optional<std::vector<std::string>> otherMods; // EnabledMods(mods.ini); empty optional: unreadable
 };
@@ -223,10 +223,10 @@ std::string WhereText(std::string_view p_Scene, bool p_Safehouse, bool p_Fronten
 std::string UtcOffsetText(int p_Minutes);
 
 // The whole report file: the description (trimmed; "(no description given)" when empty) as the player wrote it,
-// then the details (versions, platform, time and offset, range and span, where, the pause-menu Restart and
-// Freelancer shortcut status, whether each log the slice uses hit its cap, this launch's outcomes, the settings,
-// the other mods), then the range's SliceLog. Everything after the description goes through Redact with
-// p_UsernameLeaf.
+// then the details (versions, platform, time and offset, range and span, where, the pause-menu Restart,
+// Exit to Safehouse and Freelancer shortcut status, whether each log the slice uses hit its cap, this launch's
+// outcomes, the settings, the other mods), then the range's SliceLog. Everything after the description goes
+// through Redact with p_UsernameLeaf.
 std::string ReportText(const ReportContext& p_Context, std::string_view p_Description, ReportRange p_Range,
                        std::string_view p_Span, const ParsedLogs& p_Logs, std::string_view p_UsernameLeaf);
 

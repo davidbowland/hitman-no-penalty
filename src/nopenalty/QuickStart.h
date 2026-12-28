@@ -44,13 +44,17 @@ bool IsVanillaDashboard(std::string_view p_Text);
 // keeps the previous contract's.
 std::string_view SafehouseStartAccept();
 
+// The action object inside SafehouseStartAccept()'s array, for other menu
+// items that queue it (SafehouseExit.h).
+std::string_view SafehouseStartAction();
+
 // p_Text with each Freelancer tile action (open the Freelancer page) replaced by SafehouseStartAccept(),
 // or empty unless it holds exactly kFreelancerTiles of them and none of the
 // replacement. Pure text edit; the caller checks IsVanillaDashboard first.
 std::optional<std::string> PatchDashboardJson(std::string_view p_Text);
 
 // Which chunk0 patch package holds the game's current version of a menu file
-// (dashboard.json or the Freelancer text file).
+// (dashboard.json, replan.json or the Freelancer text file).
 struct MenuSource {
     bool ok = false;
     int patch = -1;     // the package to read it from, when ok
@@ -63,10 +67,10 @@ struct MenuSource {
 // reason.
 MenuSource DecideMenuSource(std::span<const PatchScan> p_Scans, int p_OwnPatch, std::string_view p_Name);
 
-// The menu files NoPenalty's package may hold.
+// The menu files NoPenalty's menu package (kPauseRestartPatch) may hold.
 inline constexpr std::array<uint64_t, 3> kOwnMenuHashes = {kRestartJsonHash, kDashboardJsonHash, kDialogTextHash};
 
-// p_File is NoPenalty's package, any version: a version-1 patch package with no
+// p_File is NoPenalty's menu package, any version: a version-1 patch package with no
 // deletions holding only restart.json (with FreelancerRestartClause()), dashboard.json (with SafehouseStartAccept()
 // or an earlier version's start-contract-by-id action), both of type JSON, and the Freelancer text file
 // (IsPatchedDialogText, type LOCR), or some of them.

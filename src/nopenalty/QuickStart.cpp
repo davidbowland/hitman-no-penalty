@@ -54,6 +54,12 @@ std::string_view SafehouseStartAccept() {
     return kSafehouseAccept;
 }
 
+std::string_view SafehouseStartAction() {
+    constexpr std::string_view kOpen = R"("accept":[)";
+    static_assert(kSafehouseAccept.starts_with(kOpen) && kSafehouseAccept.ends_with(']'));
+    return kSafehouseAccept.substr(kOpen.size(), kSafehouseAccept.size() - kOpen.size() - 1);
+}
+
 std::optional<std::string> PatchDashboardJson(std::string_view p_Text) {
     if (Count(p_Text, kTileAccept) != static_cast<size_t>(kFreelancerTiles) ||
         p_Text.find(kSafehouseAccept) != std::string_view::npos)
@@ -102,7 +108,7 @@ MenuSource DecideMenuSource(std::span<const PatchScan> p_Scans, int p_OwnPatch, 
 }
 
 bool IsOwnMenuRpkg(std::span<const uint8_t> p_File) {
-    // Larger than any version of the mod's package.
+    // Larger than any version of the mod's menu package.
     if (p_File.size() > (1u << 20))
         return false;
 

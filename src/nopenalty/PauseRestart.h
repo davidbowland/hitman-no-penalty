@@ -11,17 +11,18 @@
 
 // The pause menu's Restart item in Freelancer missions (setting pause_restart).
 // The game hides it through restart.json, whose condition excludes contract
-// type "evergreen". The mod writes its own patch package,
+// type "evergreen". The mod writes its menu package,
 // Runtime/chunk0patch<kPauseRestartPatch>.rpkg, with a copy that also allows
 // Freelancer missions (not the safehouse), and raises chunk0's patch level so
-// the game mounts it. Pure logic; MenuPackageGlue.cpp does the file and engine
+// the game mounts it. Exit to Safehouse has a package of its own
+// (SafehouseExit.h). Pure logic; MenuPackageGlue.cpp does the file and engine
 // parts.
 namespace np {
 
 // The game's patch package holding the vanilla restart.json (VanillaRestartJson),
-// and the mod's own patch number. It sits above every IOI chunk0 patch and below
-// SMF's usual chunk<n>patch300, so raising chunk0's patch level to it never
-// mounts a stale SMF chunk0patch300.
+// and the patch number of the mod's menu package. It sits above every IOI
+// chunk0 patch and below SMF's usual chunk<n>patch300, so raising chunk0's
+// patch level to it never mounts a stale SMF chunk0patch300.
 inline constexpr int kVanillaRestartPatch = 2;
 inline constexpr int kPauseRestartPatch = 290;
 
@@ -64,7 +65,7 @@ struct NewestHolder {
 
 NewestHolder FindNewestHolder(std::span<const PatchScan> p_Scans, int p_OwnPatch);
 
-// Whether to install the mod's package: only when the newest chunk0 patch below
+// Whether to install the mod's menu package: only when the newest chunk0 patch below
 // kPauseRestartPatch that holds or deletes restart.json is kVanillaRestartPatch
 // and holds it, and every package from there up could be read, so the mod's copy
 // matches the game's current file. Packages above the mod's that hold

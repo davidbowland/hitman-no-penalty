@@ -196,9 +196,10 @@ void NoPenalty::Init() {
         };
 
         // Before any partition is created (the detour below raises chunk0's
-        // patch level only once the package is in place).
+        // patch level only once a package is in place).
         s_ReadSettings([](const NpSetting& p_Setting) { return !p_Setting.live; });
         InstallPauseRestart();
+        InstallSafehouseExit();
 
         // Before the hooks that read them are added.
         s_ReadSettings([](const NpSetting& p_Setting) { return p_Setting.live && !p_Setting.topic; });
@@ -262,10 +263,11 @@ void NoPenalty::Init() {
             catch (...) {
             }
 
-            // Without the protection, the package's confirmations would promise what isn't kept.
+            // Without the protection, the menu package's confirmations would promise what isn't kept.
             m_PatchLevelTarget.store(0);
             SetPauseRestartStatus("Not working: NoPenalty could not start (details in the log file).");
             SetQuickStartStatus("Not working: NoPenalty could not start (details in the log file).");
+            SetSafehouseExitStatus("Not working: NoPenalty could not start (details in the log file).");
             LogError("detours: installed [{}]; failed: {}; mod inactive this session", s_Installed, s_Failed);
             return;
         }
@@ -490,6 +492,9 @@ DEFINE_PLUGIN_DETOUR(NoPenalty, bool, ZEntitySceneContext_LoadScene, ZEntityScen
 
         if (m_QuickStart)
             LogDashboardJsonResource();
+
+        if (m_SafehouseExit && (!m_SafehouseExitChecked || s_IsMission))
+            LogReplanJsonResource(s_IsMission ? "Freelancer mission load" : "first scene load");
 
         UpdateSnapshot([&](OverlaySnapshot& p_Snapshot) {
             p_Snapshot.scene = s_Scene;

@@ -15,7 +15,8 @@
 namespace np {
 
 enum class LogTopic : uint8_t {
-    Exit,       // log_exit: the penalty-free exit, its safehouse protection, the un-alert, the tools it keeps
+    Exit,       // log_exit: the penalty-free exit, its safehouse protection, the un-alert, the tools it keeps;
+                // how the pause menu's Exit to Safehouse was set up
     KeptItems,  // log_kept_items: the hardcore switch and Abort Campaign keeping tools and merces
     Restart,    // log_restart: the pause menu's Restart, the prestige and death restarts
     GameEvents, // log_game_events: watched game signals, events, saves and menus
