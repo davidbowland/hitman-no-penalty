@@ -85,6 +85,13 @@ std::string_view DisarmReasonText(DisarmReason p_Reason) {
     return {};
 }
 
+PlayingScene PlayingSceneOf(bool p_IsSafehouse, bool p_IsFreelancerMission) {
+    if (p_IsSafehouse)
+        return PlayingScene::Safehouse;
+
+    return p_IsFreelancerMission ? PlayingScene::FreelancerMission : PlayingScene::Other;
+}
+
 bool ExitGuard::Arm(int64_t p_NowMs, bool p_ForRestart) {
     std::lock_guard s_Lock(m_Mutex);
 

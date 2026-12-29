@@ -105,9 +105,7 @@ void NoPenalty::LogDisarm(np::DisarmReason p_Reason) {
 void NoPenalty::OnScenePlaying() {
     const int s_PendingUnalert = m_ExitGuard.PendingUnalert();
 
-    const np::PlayingScene s_Scene = m_IsSafehouse.load()         ? np::PlayingScene::Safehouse
-                                     : m_MissionOrTeardown.load() ? np::PlayingScene::FreelancerMission
-                                                                  : np::PlayingScene::Other;
+    const np::PlayingScene s_Scene = np::PlayingSceneOf(m_IsSafehouse.load(), m_MissionOrTeardown.load());
 
     if (s_Scene == np::PlayingScene::FreelancerMission) {
         if (const np::DisarmReason s_Disarm = m_ExitGuard.OnMissionPlaying(); s_Disarm != np::DisarmReason::None) {
@@ -155,7 +153,9 @@ void NoPenalty::OnScenePlaying() {
             break;
         case np::ExitGuard::PlayingEffect::None:
             if (s_Scene == np::PlayingScene::Other && !m_IsFrontend.load() && m_ExitGuard.AnySafehousePending())
-                LogTo(np::LogTopic::Exit, "exit guard: safehouse bits kept: not a Freelancer mission");
+                LogTo(np::LogTopic::Exit,
+                      "exit guard: safehouse bits kept: a mission outside Freelancer reached playing; the next "
+                      "safehouse visit is still protected");
             break;
     }
 }

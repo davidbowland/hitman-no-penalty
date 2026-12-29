@@ -1,6 +1,7 @@
 #include "doctest.h"
 
 #include "ExitGuard.h"
+#include "Scene.h"
 #include "PendingExit.h"
 #include "SafehouseArrival.h"
 #include "Territory.h"
@@ -1365,22 +1366,32 @@ TEST_CASE("restored protection: kept through a campaign mission until the safeho
     ExitGuard guard;
     guard.RestoreSafehouse(SicboIndex(), np::AlertedAtStart::No, true);
 
-    CHECK(guard.OnScenePlaying(PlayingScene::Other, 0) == ExitGuard::PlayingEffect::None); // main menu
-    guard.OnSceneCleared();
-    guard.OnSceneLoad();
-    CHECK(guard.OnScenePlaying(PlayingScene::Other, 1'000) == ExitGuard::PlayingEffect::None); // campaign mission
-    guard.OnSceneCleared();
-    guard.OnSceneLoad();
-    CHECK(guard.OnScenePlaying(PlayingScene::Other, 2'000) == ExitGuard::PlayingEffect::None); // main menu
-    guard.OnSceneCleared();
-    guard.OnSceneLoad();
+    // Loads and plays a scene, classified by its type and resource as the mod does.
+    const auto play = [&](std::string_view p_Type, std::string_view p_Scene, int64_t p_NowMs) {
+        guard.OnSceneCleared();
+        guard.OnSceneLoad();
+        return guard.OnScenePlaying(
+            np::PlayingSceneOf(np::IsSafehouseScene(p_Scene), np::IsFreelancerMission(p_Type, p_Scene)), p_NowMs);
+    };
+    constexpr std::string_view kMainMenu = "assembly:/_PRO/Scenes/Frontend/MainMenu.entity";
 
-    CHECK(guard.OnScenePlaying(PlayingScene::Safehouse, 3'000) == ExitGuard::PlayingEffect::SafehousePlaying);
+    CHECK(play("", kMainMenu, 0) == ExitGuard::PlayingEffect::None);
+    CHECK(play("mission", "assembly:/_PRO/Scenes/Missions/Paris/_Scene_FashionShowHit_01.entity", 1'000) ==
+          ExitGuard::PlayingEffect::None);
+    CHECK(play("", kMainMenu, 2'000) == ExitGuard::PlayingEffect::None);
+    CHECK(play("evergreen", "assembly:/_pro/scenes/missions/snug/scene_vanilla.entity", 3'000) ==
+          ExitGuard::PlayingEffect::SafehousePlaying);
+
     CHECK(SafehouseSignal(guard, BlockPair::SafehousePick).block);
     CHECK(SafehouseSignal(guard, BlockPair::SafehouseAlertSwitch).block);
     CHECK(SafehouseSignal(guard, BlockPair::SafehouseCampaign).block);
     CHECK(guard.KeepPlayable());
     CHECK(guard.TakeUnalert(3'000 + np::kUnalertDelayMs) == SicboIndex());
+
+    // A Freelancer mission still ends it.
+    guard.RestoreSafehouse(SicboIndex(), np::AlertedAtStart::No, true);
+    CHECK(play("evergreen", "assembly:/_pro/scenes/missions/paris/scene_peacock_mild_craps.entity", 4'000) ==
+          ExitGuard::PlayingEffect::FlagsCleared);
 }
 
 // The same with no game restart in between.

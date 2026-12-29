@@ -146,6 +146,9 @@ enum class PlayingScene : uint8_t {
     Other, // the main menu, or a mission outside Freelancer (campaign, contracts, ...)
 };
 
+// The kind of the loaded scene, from IsSafehouseScene and IsFreelancerMission.
+PlayingScene PlayingSceneOf(bool p_IsSafehouse, bool p_IsFreelancerMission);
+
 // The penalty-free exit. Once armed, it blocks the mission-side BlockPairs
 // through the mission's teardown, then the safehouse pairs for the whole next
 // safehouse scene. Each blocked pick event queues one failed-count increment
