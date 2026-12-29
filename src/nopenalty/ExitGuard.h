@@ -166,8 +166,8 @@ enum class PlayingScene : uint8_t {
 // Armed past its deadline blocks nothing. The safehouse bits survive scene
 // changes and their own blocks; they are cleared (with the pending un-alert)
 // by OnSafehouseCleared, by a Freelancer mission reaching playing (unless
-// ForRestart), by the failure gate running unblocked while
-// ForRestart, by DropRestartProtection, and by Unload.
+// ForRestart), by the failure gate running unblocked while ForRestart, by
+// DropRestartProtection, and by Unload.
 //
 // Thread-safe. The pin hooks (any thread) call OnSignal, Arm and the status
 // reads (GetStatus, MissionTerritory, RemainingMs, AnySafehousePending,
@@ -206,9 +206,8 @@ public:
 
     // SafehousePlaying: the safehouse reached playing with a bit set (once per
     // visit). FlagsCleared: a Freelancer mission reached playing and cleared the
-    // bits.
-    // KeptForRestart: the restarted mission reached playing with ForRestart
-    // bits, which stay for the next safehouse visit.
+    // bits. KeptForRestart: the restarted mission reached playing with
+    // ForRestart bits, which stay for the next safehouse visit.
     enum class PlayingEffect : uint8_t { None, SafehousePlaying, FlagsCleared, KeptForRestart };
 
     // Arms (again) from Idle or Armed, resetting the block count and the
@@ -219,7 +218,8 @@ public:
     bool Arm(int64_t p_NowMs, bool p_ForRestart = false);
 
     // The safehouse bits were set by a death's first block (or restored as
-    // one): a Freelancer mission reaching playing keeps them. Cleared with the bits.
+    // one): a Freelancer mission reaching playing keeps them. Cleared with the
+    // bits.
     bool ForRestart() const;
 
     Status GetStatus() const;
@@ -278,9 +278,9 @@ public:
     // (SceneChanged).
     DisarmReason OnRestartSceneLoad();
 
-    // A Freelancer mission reached playing:
-    // Blocking -> Idle (Restarted), since only a restart reaches playing still
-    // Blocking. Armed and Idle are left alone.
+    // A Freelancer mission reached playing: Blocking -> Idle (Restarted), since
+    // only a restart reaches playing still Blocking. Armed and Idle are left
+    // alone.
     DisarmReason OnMissionPlaying();
 
     // A pin signal of p_Pair (not None). Mission-side pairs block in a mission

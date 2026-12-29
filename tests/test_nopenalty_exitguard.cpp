@@ -1710,8 +1710,8 @@ TEST_CASE("death restart: an unblocked gate past the window drops the protection
     CHECK_FALSE(guard.AnySafehousePending());
 }
 
-// A player's exit's bits are never dropped by a gate (they end when another
-// scene plays): only a death restart's.
+// A player's exit's bits are never dropped by a gate (they end when a
+// Freelancer mission plays): only a death restart's.
 TEST_CASE("exit guard: an unblocked gate leaves an exit's safehouse bits") {
     ExitGuard guard;
     guard.SetMissionTerritory(SicboIndex());
@@ -1723,8 +1723,9 @@ TEST_CASE("exit guard: an unblocked gate leaves an exit's safehouse bits") {
     CHECK(AllPending(guard));
 }
 
-// A scene reaching playing ends Blocking only (a restart's teardown is over);
-// Armed and Idle are left alone, and a normal exit is long Idle by then.
+// A Freelancer mission reaching playing ends Blocking only (a restart's
+// teardown is over); Armed and Idle are left alone, and a normal exit is long
+// Idle by then.
 TEST_CASE("exit guard: a mission reaching playing ends blocking only") {
     ExitGuard guard;
     CHECK(guard.OnMissionPlaying() == DisarmReason::None);
