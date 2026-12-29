@@ -93,8 +93,8 @@ enum class DisarmReason : uint8_t {
     MissionLeft,  // penalty signals were blocked, then the next scene loaded (other than a death
                   // restart's reload of its mission, OnRestartSceneLoad)
     ModUnload,    // the mod unloaded while Armed or Blocking
-    Restarted,    // penalty signals were blocked, then a mission scene reached playing with no scene
-                  // load in between (or only a death restart's reload): the restart's teardown is over
+    Restarted,    // penalty signals were blocked, then a Freelancer mission reached playing with no
+                  // scene load in between (or only a death restart's reload): the restart's teardown is over
 };
 
 // What the log says after "disarmed (...)".
@@ -139,6 +139,16 @@ bool HoldIncrements(bool p_KeepPlayable, KeepPlayableOutcome p_Outcome);
 // playing, once its own start-up logic (the pick) has run.
 inline constexpr int64_t kUnalertDelayMs = 1'000;
 
+// The kind of scene that reached playing, for ExitGuard::OnScenePlaying.
+enum class PlayingScene : uint8_t {
+    Safehouse,
+    FreelancerMission,
+    Other, // the main menu, or a mission outside Freelancer (campaign, contracts, ...)
+};
+
+// The kind of the loaded scene, from IsSafehouseScene and IsFreelancerMission.
+PlayingScene PlayingSceneOf(bool p_IsSafehouse, bool p_IsFreelancerMission);
+
 // The penalty-free exit. Once armed, it blocks the mission-side BlockPairs
 // through the mission's teardown, then the safehouse pairs for the whole next
 // safehouse scene. Each blocked pick event queues one failed-count increment
@@ -158,9 +168,9 @@ inline constexpr int64_t kUnalertDelayMs = 1'000;
 //
 // Armed past its deadline blocks nothing. The safehouse bits survive scene
 // changes and their own blocks; they are cleared (with the pending un-alert)
-// by OnSafehouseCleared, by a non-safehouse, non-front-end scene reaching
-// playing (unless ForRestart), by the failure gate running unblocked while
-// ForRestart, by DropRestartProtection, and by Unload.
+// by OnSafehouseCleared, by a Freelancer mission reaching playing (unless
+// ForRestart), by the failure gate running unblocked while ForRestart, by
+// DropRestartProtection, and by Unload.
 //
 // Thread-safe. The pin hooks (any thread) call OnSignal, Arm and the status
 // reads (GetStatus, MissionTerritory, RemainingMs, AnySafehousePending,
@@ -198,9 +208,9 @@ public:
     };
 
     // SafehousePlaying: the safehouse reached playing with a bit set (once per
-    // visit). FlagsCleared: another scene reached playing and cleared the bits.
-    // KeptForRestart: the restarted mission reached playing with ForRestart
-    // bits, which stay for the next safehouse visit.
+    // visit). FlagsCleared: a Freelancer mission reached playing and cleared the
+    // bits. KeptForRestart: the restarted mission reached playing with
+    // ForRestart bits, which stay for the next safehouse visit.
     enum class PlayingEffect : uint8_t { None, SafehousePlaying, FlagsCleared, KeptForRestart };
 
     // Arms (again) from Idle or Armed, resetting the block count and the
@@ -211,7 +221,8 @@ public:
     bool Arm(int64_t p_NowMs, bool p_ForRestart = false);
 
     // The safehouse bits were set by a death's first block (or restored as
-    // one): another scene reaching playing keeps them. Cleared with the bits.
+    // one): a Freelancer mission reaching playing keeps them. Cleared with the
+    // bits.
     bool ForRestart() const;
 
     Status GetStatus() const;
@@ -270,9 +281,9 @@ public:
     // (SceneChanged).
     DisarmReason OnRestartSceneLoad();
 
-    // A scene other than the safehouse or a front-end one reached playing:
-    // Blocking -> Idle (Restarted), since only a restart reaches playing still
-    // Blocking. Armed and Idle are left alone.
+    // A Freelancer mission reached playing: Blocking -> Idle (Restarted), since
+    // only a restart reaches playing still Blocking. Armed and Idle are left
+    // alone.
     DisarmReason OnMissionPlaying();
 
     // A pin signal of p_Pair (not None). Mission-side pairs block in a mission
@@ -286,8 +297,10 @@ public:
     Decision OnSignal(BlockPair p_Pair, bool p_InMission, bool p_InSafehouse, int64_t p_NowMs,
                       bool p_CountsFailure = true);
 
-    // A scene reached eLoading_ScenePlaying.
-    PlayingEffect OnScenePlaying(bool p_IsSafehouse, bool p_IsFrontend, int64_t p_NowMs);
+    // A scene reached eLoading_ScenePlaying. PlayingScene::Other changes
+    // nothing: the save still holds the exited mission's failure, and only a
+    // safehouse visit settles it.
+    PlayingEffect OnScenePlaying(PlayingScene p_Scene, int64_t p_NowMs);
 
     // At every Freelancer mission's scene load: the scene's territory index,
     // kUnknownTerritory, or kNoUnalert for a showdown (never un-alerted);

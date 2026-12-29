@@ -3,6 +3,7 @@
 #include "ExitGuard.h"
 #include "PendingExit.h"
 #include "SafehouseArrival.h"
+#include "Scene.h"
 #include "Territory.h"
 #include "Watch.h"
 
@@ -38,6 +39,7 @@ using np::BlockPair;
 using np::DisarmReason;
 using np::ExitGuard;
 using np::ExitState;
+using np::PlayingScene;
 
 // A mission-side signal in a mission scene or its teardown (at time 0 unless
 // given, within any arm window started at 0).
@@ -273,7 +275,7 @@ TEST_CASE("arrival: blocks follow the safehouse bits") {
     ExitGuard exit;
     ExitAfterBlock(exit);
     CHECK(np::ShouldBlockArrival(true, exit.AnySafehousePending(), np::ArrivalBlock::LostMildLine));
-    exit.OnScenePlaying(true, false, 0);
+    exit.OnScenePlaying(PlayingScene::Safehouse, 0);
     CHECK(np::ShouldBlockArrival(true, exit.AnySafehousePending(), np::ArrivalBlock::Infirmary));
     exit.OnSafehouseCleared();
     CHECK_FALSE(np::ShouldBlockArrival(true, exit.AnySafehousePending(), np::ArrivalBlock::LostMildLine));
@@ -282,7 +284,7 @@ TEST_CASE("arrival: blocks follow the safehouse bits") {
     death.Arm(0, true);
     MissionSignal(death);
     death.OnMissionPlaying();
-    CHECK(death.OnScenePlaying(false, false, 0) == ExitGuard::PlayingEffect::KeptForRestart);
+    CHECK(death.OnScenePlaying(PlayingScene::FreelancerMission, 0) == ExitGuard::PlayingEffect::KeptForRestart);
     CHECK(np::ShouldBlockArrival(true, death.AnySafehousePending(), np::ArrivalBlock::Infirmary));
 
     ExitGuard restored;
@@ -792,8 +794,8 @@ TEST_CASE("safehouse: the pick is blocked for the whole scene") {
     CHECK_FALSE(second.queuedIncrement);
     CHECK(guard.QueuedIncrements() == 1);
 
-    CHECK(guard.OnScenePlaying(true, false, 0) == ExitGuard::PlayingEffect::SafehousePlaying);
-    CHECK(guard.OnScenePlaying(true, false, 0) == ExitGuard::PlayingEffect::None); // once per visit
+    CHECK(guard.OnScenePlaying(PlayingScene::Safehouse, 0) == ExitGuard::PlayingEffect::SafehousePlaying);
+    CHECK(guard.OnScenePlaying(PlayingScene::Safehouse, 0) == ExitGuard::PlayingEffect::None); // once per visit
 
     // Any time later in the same safehouse scene (a repick, a later pick).
     CHECK(SafehouseSignal(guard, BlockPair::SafehousePick).block);
@@ -834,13 +836,13 @@ TEST_CASE("safehouse: the alert switch is blocked like the other pairs") {
     CHECK_FALSE(again.firstOfPair);
     CHECK(guard.TakeIncrements() == 0);
 
-    // Cleared with the others: safehouse clear, another scene playing, unload.
+    // Cleared with the others: safehouse clear, a Freelancer mission playing, unload.
     CHECK(guard.OnSafehouseCleared());
     CHECK_FALSE(SafehouseSignal(guard, BlockPair::SafehouseAlertSwitch).block);
 
     ExitGuard elsewhere;
     ExitAfterBlock(elsewhere);
-    CHECK(elsewhere.OnScenePlaying(false, false, 0) == ExitGuard::PlayingEffect::FlagsCleared);
+    CHECK(elsewhere.OnScenePlaying(PlayingScene::FreelancerMission, 0) == ExitGuard::PlayingEffect::FlagsCleared);
     CHECK_FALSE(SafehouseSignal(elsewhere, BlockPair::SafehouseAlertSwitch).block);
 
     ExitGuard unloaded;
@@ -969,7 +971,7 @@ TEST_CASE("safehouse: the campaign check and the pick are blocked on their own")
     CHECK(campaignAgain.block); // every OnTrue in this safehouse scene
     CHECK_FALSE(campaignAgain.firstOfPair);
 
-    CHECK(guard.OnScenePlaying(true, false, 0) == ExitGuard::PlayingEffect::SafehousePlaying);
+    CHECK(guard.OnScenePlaying(PlayingScene::Safehouse, 0) == ExitGuard::PlayingEffect::SafehousePlaying);
 
     const auto pick = SafehouseSignal(guard, BlockPair::SafehousePick);
     CHECK(pick.block);
@@ -988,20 +990,20 @@ TEST_CASE("safehouse: the bits wait for the safehouse") {
     ExitGuard guard;
     ExitAfterBlock(guard);
 
-    // The main menu reaching playing does not clear them.
-    CHECK(guard.OnScenePlaying(false, true, 0) == ExitGuard::PlayingEffect::None);
+    // The main menu or a mission outside Freelancer reaching playing does not clear them.
+    CHECK(guard.OnScenePlaying(PlayingScene::Other, 0) == ExitGuard::PlayingEffect::None);
     CHECK(AllPending(guard));
-    CHECK(guard.OnScenePlaying(true, false, 0) == ExitGuard::PlayingEffect::SafehousePlaying);
+    CHECK(guard.OnScenePlaying(PlayingScene::Safehouse, 0) == ExitGuard::PlayingEffect::SafehousePlaying);
     CHECK(AllPending(guard));
 }
 
-TEST_CASE("safehouse: the bits are cleared when another scene plays") {
+TEST_CASE("safehouse: the bits are cleared when a Freelancer mission plays") {
     ExitGuard guard;
     ExitAfterBlock(guard);
 
-    CHECK(guard.OnScenePlaying(false, false, 0) == ExitGuard::PlayingEffect::FlagsCleared);
+    CHECK(guard.OnScenePlaying(PlayingScene::FreelancerMission, 0) == ExitGuard::PlayingEffect::FlagsCleared);
     CHECK_FALSE(guard.AnySafehousePending());
-    CHECK(guard.OnScenePlaying(true, false, 0) == ExitGuard::PlayingEffect::None);
+    CHECK(guard.OnScenePlaying(PlayingScene::Safehouse, 0) == ExitGuard::PlayingEffect::None);
     CHECK_FALSE(SafehouseSignal(guard, BlockPair::SafehousePick).block);
     CHECK_FALSE(SafehouseSignal(guard, BlockPair::SafehouseCampaign).block);
 
@@ -1010,7 +1012,7 @@ TEST_CASE("safehouse: the bits are cleared when another scene plays") {
     ExitAfterBlock(visited);
     SafehouseSignal(visited, BlockPair::SafehousePick);
     SafehouseSignal(visited, BlockPair::SafehouseCampaign);
-    CHECK(visited.OnScenePlaying(false, false, 0) == ExitGuard::PlayingEffect::FlagsCleared);
+    CHECK(visited.OnScenePlaying(PlayingScene::FreelancerMission, 0) == ExitGuard::PlayingEffect::FlagsCleared);
     CHECK_FALSE(visited.AnySafehousePending());
     CHECK_FALSE(SafehouseSignal(visited, BlockPair::SafehousePick).block);
 }
@@ -1019,7 +1021,7 @@ TEST_CASE("safehouse: the bits are cleared when another scene plays") {
 TEST_CASE("safehouse: its scene clear clears the bits") {
     ExitGuard guard;
     ExitAfterBlock(guard);
-    guard.OnScenePlaying(true, false, 0);
+    guard.OnScenePlaying(PlayingScene::Safehouse, 0);
 
     CHECK(guard.OnSafehouseCleared());
     CHECK_FALSE(guard.AnySafehousePending());
@@ -1027,7 +1029,7 @@ TEST_CASE("safehouse: its scene clear clears the bits") {
     CHECK_FALSE(SafehouseSignal(guard, BlockPair::SafehouseCampaign).block);
 
     // The next safehouse visit is unprotected.
-    CHECK(guard.OnScenePlaying(true, false, 0) == ExitGuard::PlayingEffect::None);
+    CHECK(guard.OnScenePlaying(PlayingScene::Safehouse, 0) == ExitGuard::PlayingEffect::None);
     CHECK_FALSE(SafehouseSignal(guard, BlockPair::SafehousePick).block);
 
     // Nothing to clear.
@@ -1055,7 +1057,7 @@ TEST_CASE("safehouse: the bits are not set without a block") {
     guard.OnSceneLoad();
 
     CHECK_FALSE(guard.AnySafehousePending());
-    CHECK(guard.OnScenePlaying(true, false, 0) == ExitGuard::PlayingEffect::None);
+    CHECK(guard.OnScenePlaying(PlayingScene::Safehouse, 0) == ExitGuard::PlayingEffect::None);
     CHECK_FALSE(SafehouseSignal(guard, BlockPair::SafehousePick).block);
     CHECK_FALSE(SafehouseSignal(guard, BlockPair::SafehouseCampaign).block);
 }
@@ -1064,7 +1066,7 @@ TEST_CASE("safehouse: the bits are not set without a block") {
 TEST_CASE("safehouse: the next exit sets the bits again") {
     ExitGuard guard;
     ExitAfterBlock(guard);
-    CHECK(guard.OnScenePlaying(true, false, 0) == ExitGuard::PlayingEffect::SafehousePlaying);
+    CHECK(guard.OnScenePlaying(PlayingScene::Safehouse, 0) == ExitGuard::PlayingEffect::SafehousePlaying);
     SafehouseSignal(guard, BlockPair::SafehouseCampaign);
     guard.OnSafehouseCleared();
 
@@ -1074,7 +1076,7 @@ TEST_CASE("safehouse: the next exit sets the bits again") {
     CHECK(AllPending(guard));
     guard.OnSceneCleared();
     guard.OnSceneLoad();
-    CHECK(guard.OnScenePlaying(true, false, 0) == ExitGuard::PlayingEffect::SafehousePlaying);
+    CHECK(guard.OnScenePlaying(PlayingScene::Safehouse, 0) == ExitGuard::PlayingEffect::SafehousePlaying);
     CHECK(SafehouseSignal(guard, BlockPair::SafehousePick).block);
 }
 
@@ -1273,10 +1275,10 @@ TEST_CASE("restored protection: behaves as after an exit in this run") {
     CHECK_FALSE(guard.InSafehouseVisit());
 
     // The main menu first.
-    CHECK(guard.OnScenePlaying(false, true, 0) == ExitGuard::PlayingEffect::None);
+    CHECK(guard.OnScenePlaying(PlayingScene::Other, 0) == ExitGuard::PlayingEffect::None);
     CHECK(AllPending(guard));
 
-    CHECK(guard.OnScenePlaying(true, false, 10'000) == ExitGuard::PlayingEffect::SafehousePlaying);
+    CHECK(guard.OnScenePlaying(PlayingScene::Safehouse, 10'000) == ExitGuard::PlayingEffect::SafehousePlaying);
     CHECK(guard.InSafehouseVisit());
 
     // "Pick Twice": one increment for the pick event.
@@ -1358,10 +1360,44 @@ TEST_CASE("restored protection: arming keeps it until a new first block") {
     CHECK(guard.PendingUnalert() == np::kUnknownTerritory);
 }
 
-TEST_CASE("restored protection: cleared when another scene plays") {
+// Exit a mission, quit before the safehouse saves, start the game again, play a
+// campaign mission from the main menu, then go to the safehouse.
+TEST_CASE("restored protection: kept through a campaign mission until the safehouse") {
+    ExitGuard guard;
+    guard.RestoreSafehouse(SicboIndex(), np::AlertedAtStart::No, true);
+
+    // Loads and plays a scene, classified by its type and resource as the mod does.
+    const auto play = [&](std::string_view p_Type, std::string_view p_Scene, int64_t p_NowMs) {
+        guard.OnSceneCleared();
+        guard.OnSceneLoad();
+        return guard.OnScenePlaying(
+            np::PlayingSceneOf(np::IsSafehouseScene(p_Scene), np::IsFreelancerMission(p_Type, p_Scene)), p_NowMs);
+    };
+    constexpr std::string_view kMainMenu = "assembly:/_PRO/Scenes/Frontend/MainMenu.entity";
+
+    CHECK(play("", kMainMenu, 0) == ExitGuard::PlayingEffect::None);
+    CHECK(play("mission", "assembly:/_PRO/Scenes/Missions/Paris/_Scene_FashionShowHit_01.entity", 1'000) ==
+          ExitGuard::PlayingEffect::None);
+    CHECK(play("", kMainMenu, 2'000) == ExitGuard::PlayingEffect::None);
+    CHECK(play("evergreen", "assembly:/_pro/scenes/missions/snug/scene_vanilla.entity", 3'000) ==
+          ExitGuard::PlayingEffect::SafehousePlaying);
+
+    CHECK(SafehouseSignal(guard, BlockPair::SafehousePick).block);
+    CHECK(SafehouseSignal(guard, BlockPair::SafehouseAlertSwitch).block);
+    CHECK(SafehouseSignal(guard, BlockPair::SafehouseCampaign).block);
+    CHECK(guard.KeepPlayable());
+    CHECK(guard.TakeUnalert(3'000 + np::kUnalertDelayMs) == SicboIndex());
+
+    // A Freelancer mission still ends it.
+    guard.RestoreSafehouse(SicboIndex(), np::AlertedAtStart::No, true);
+    CHECK(play("evergreen", "assembly:/_pro/scenes/missions/paris/scene_peacock_mild_craps.entity", 4'000) ==
+          ExitGuard::PlayingEffect::FlagsCleared);
+}
+
+TEST_CASE("restored protection: cleared when a Freelancer mission plays") {
     ExitGuard guard;
     guard.RestoreSafehouse(SicboIndex());
-    CHECK(guard.OnScenePlaying(false, false, 0) == ExitGuard::PlayingEffect::FlagsCleared);
+    CHECK(guard.OnScenePlaying(PlayingScene::FreelancerMission, 0) == ExitGuard::PlayingEffect::FlagsCleared);
     CHECK_FALSE(guard.AnySafehousePending());
     CHECK(guard.PendingUnalert() == np::kNoUnalert);
 }
@@ -1407,7 +1443,7 @@ TEST_CASE("pending exit: ended by the failed check saying not higher") {
 TEST_CASE("pending exit: a showdown visit ends at the failed check") {
     ExitGuard guard;
     guard.RestoreSafehouse(np::kNoUnalert);
-    CHECK(guard.OnScenePlaying(true, false, 1'000) == ExitGuard::PlayingEffect::SafehousePlaying);
+    CHECK(guard.OnScenePlaying(PlayingScene::Safehouse, 1'000) == ExitGuard::PlayingEffect::SafehousePlaying);
 
     CHECK(np::FailedCheckEndsPendingExit({
         .filePending = true,
@@ -1422,7 +1458,7 @@ TEST_CASE("pending exit: a showdown visit ends at the failed check") {
     // the un-alert is pending; a CpdSet must save it instead.
     ExitGuard mild;
     mild.RestoreSafehouse(SicboIndex());
-    mild.OnScenePlaying(true, false, 1'000);
+    mild.OnScenePlaying(PlayingScene::Safehouse, 1'000);
     SafehouseSignal(mild, BlockPair::SafehouseCampaign);
     SafehouseSignal(mild, BlockPair::SafehousePick);
     CHECK_FALSE(np::FailedCheckEndsPendingExit({
@@ -1475,7 +1511,7 @@ TEST_CASE("keep playable: decided at the first block") {
     guard.OnSceneCleared();
     guard.OnSceneLoad();
 
-    guard.OnScenePlaying(true, false, 0);
+    guard.OnScenePlaying(PlayingScene::Safehouse, 0);
     CHECK(SafehouseSignal(guard).queuedIncrement);
     CHECK(guard.QueuedIncrements() == 1);
     guard.OnSafehouseCleared();
@@ -1564,12 +1600,12 @@ TEST_CASE("death restart: keeps the protection through the restarted mission") {
     CHECK(guard.GetStatus().state == ExitState::Blocking);
     CHECK(guard.OnMissionPlaying() == DisarmReason::Restarted);
     CHECK(guard.GetStatus().state == ExitState::Idle);
-    CHECK(guard.OnScenePlaying(false, false, 0) == ExitGuard::PlayingEffect::KeptForRestart);
+    CHECK(guard.OnScenePlaying(PlayingScene::FreelancerMission, 0) == ExitGuard::PlayingEffect::KeptForRestart);
     CHECK(AllPending(guard));
     CHECK(guard.PendingUnalert() == SicboIndex());
     // A second mission scene (a second restart) keeps them too.
     CHECK(guard.OnMissionPlaying() == DisarmReason::None);
-    CHECK(guard.OnScenePlaying(false, false, 0) == ExitGuard::PlayingEffect::KeptForRestart);
+    CHECK(guard.OnScenePlaying(PlayingScene::FreelancerMission, 0) == ExitGuard::PlayingEffect::KeptForRestart);
 
     // The replay's win is not blocked: its campaign step and the end's
     // inventory signal run.
@@ -1579,7 +1615,7 @@ TEST_CASE("death restart: keeps the protection through the restarted mission") {
     CHECK(AllPending(guard));
 
     // The replay is won; the next safehouse visit is protected as after an exit.
-    CHECK(guard.OnScenePlaying(true, false, 0) == ExitGuard::PlayingEffect::SafehousePlaying);
+    CHECK(guard.OnScenePlaying(PlayingScene::Safehouse, 0) == ExitGuard::PlayingEffect::SafehousePlaying);
     CHECK(SafehouseSignal(guard).block);
     CHECK(guard.QueuedIncrements() == 1); // held by the caller (keep playable), dropped once the mark is cleared
     CHECK(guard.TakeUnalert(np::kUnalertDelayMs) == SicboIndex());
@@ -1602,7 +1638,7 @@ TEST_CASE("death restart: the protection is dropped when the replay fails") {
     CHECK(MissionSignal(guard).firstBlock);
     guard.OnSceneCleared();
     CHECK(guard.OnMissionPlaying() == DisarmReason::Restarted);
-    guard.OnScenePlaying(false, false, 0);
+    guard.OnScenePlaying(PlayingScene::FreelancerMission, 0);
 
     // Signals that also run at a win (or alongside the gate) drop nothing.
     for (const BlockPair s_Pair :
@@ -1627,7 +1663,7 @@ TEST_CASE("death restart: the protection is dropped when the replay fails") {
     CHECK_FALSE(MissionSignal(guard, BlockPair::GateOut, 1'000).restartProtectionDropped);
 
     // The next safehouse runs as in vanilla.
-    CHECK(guard.OnScenePlaying(true, false, 0) == ExitGuard::PlayingEffect::None);
+    CHECK(guard.OnScenePlaying(PlayingScene::Safehouse, 0) == ExitGuard::PlayingEffect::None);
     CHECK_FALSE(SafehouseSignal(guard).block);
     CHECK(guard.QueuedIncrements() == 0);
 }
@@ -1641,7 +1677,7 @@ TEST_CASE("death restart: a second death is protected again") {
     MissionSignal(guard);
     guard.OnSceneCleared();
     guard.OnMissionPlaying();
-    guard.OnScenePlaying(false, false, 0);
+    guard.OnScenePlaying(PlayingScene::FreelancerMission, 0);
 
     CHECK(guard.Arm(5'000, true));
     const ExitGuard::Decision s_Second = MissionSignal(guard, BlockPair::GateOut, 5'000);
@@ -1669,8 +1705,8 @@ TEST_CASE("death restart: an unblocked gate past the window drops the protection
     CHECK_FALSE(guard.AnySafehousePending());
 }
 
-// A player's exit's bits are never dropped by a gate (they end when another
-// scene plays): only a death restart's.
+// A player's exit's bits are never dropped by a gate (they end when a
+// Freelancer mission plays): only a death restart's.
 TEST_CASE("exit guard: an unblocked gate leaves an exit's safehouse bits") {
     ExitGuard guard;
     guard.SetMissionTerritory(SicboIndex());
@@ -1682,8 +1718,9 @@ TEST_CASE("exit guard: an unblocked gate leaves an exit's safehouse bits") {
     CHECK(AllPending(guard));
 }
 
-// A scene reaching playing ends Blocking only (a restart's teardown is over);
-// Armed and Idle are left alone, and a normal exit is long Idle by then.
+// A Freelancer mission reaching playing ends Blocking only (a restart's
+// teardown is over); Armed and Idle are left alone, and a normal exit is long
+// Idle by then.
 TEST_CASE("exit guard: a mission reaching playing ends blocking only") {
     ExitGuard guard;
     CHECK(guard.OnMissionPlaying() == DisarmReason::None);
@@ -1724,7 +1761,7 @@ TEST_CASE("death restart: a reload keeps blocking until playing") {
 
     CHECK(guard.OnMissionPlaying() == DisarmReason::Restarted);
     CHECK(guard.GetStatus().reason == DisarmReason::Restarted);
-    CHECK(guard.OnScenePlaying(false, false, 0) == ExitGuard::PlayingEffect::KeptForRestart);
+    CHECK(guard.OnScenePlaying(PlayingScene::FreelancerMission, 0) == ExitGuard::PlayingEffect::KeptForRestart);
     CHECK(guard.ForRestart());
     CHECK(AllPending(guard));
     CHECK(guard.PendingUnalert() == SicboIndex());
@@ -1766,7 +1803,7 @@ TEST_CASE("death restart: the mark does not leak into a player's exit") {
     CHECK(guard.KeepPlayable()); // a player's exit from a regular mission is kept playable too
     guard.OnSceneCleared();
     guard.OnSceneLoad();
-    CHECK(guard.OnScenePlaying(false, false, 0) == ExitGuard::PlayingEffect::FlagsCleared);
+    CHECK(guard.OnScenePlaying(PlayingScene::FreelancerMission, 0) == ExitGuard::PlayingEffect::FlagsCleared);
 }
 
 TEST_CASE("death restart: a showdown is not kept playable") {
@@ -1802,10 +1839,10 @@ TEST_CASE("pending exit: death_restart round-trips and restores") {
     ExitGuard guard;
     guard.RestoreSafehouse(SicboIndex(), np::AlertedAtStart::No, true, true);
     CHECK(guard.ForRestart());
-    CHECK(guard.OnScenePlaying(false, false, 0) == ExitGuard::PlayingEffect::KeptForRestart);
+    CHECK(guard.OnScenePlaying(PlayingScene::FreelancerMission, 0) == ExitGuard::PlayingEffect::KeptForRestart);
     guard.RestoreSafehouse(SicboIndex(), np::AlertedAtStart::No, true);
     CHECK_FALSE(guard.ForRestart());
-    CHECK(guard.OnScenePlaying(false, false, 0) == ExitGuard::PlayingEffect::FlagsCleared);
+    CHECK(guard.OnScenePlaying(PlayingScene::FreelancerMission, 0) == ExitGuard::PlayingEffect::FlagsCleared);
 }
 
 // The restarted mission's CpdSet saved the death's failure mark cleared
@@ -1819,7 +1856,7 @@ TEST_CASE("death restart: the protection is dropped when the mark is saved clear
     CHECK(MissionSignal(guard).firstBlock);
     guard.OnSceneCleared();
     CHECK(guard.OnMissionPlaying() == DisarmReason::Restarted);
-    CHECK(guard.OnScenePlaying(false, false, 0) == ExitGuard::PlayingEffect::KeptForRestart);
+    CHECK(guard.OnScenePlaying(PlayingScene::FreelancerMission, 0) == ExitGuard::PlayingEffect::KeptForRestart);
 
     CHECK(guard.DropRestartProtection());
     CHECK_FALSE(guard.AnySafehousePending());
@@ -1828,7 +1865,7 @@ TEST_CASE("death restart: the protection is dropped when the mark is saved clear
     CHECK_FALSE(guard.DropRestartProtection());
 
     // The next safehouse runs as in vanilla.
-    CHECK(guard.OnScenePlaying(true, false, 0) == ExitGuard::PlayingEffect::None);
+    CHECK(guard.OnScenePlaying(PlayingScene::Safehouse, 0) == ExitGuard::PlayingEffect::None);
     CHECK_FALSE(SafehouseSignal(guard).block);
 
     SUBCASE("a player's exit: kept") {
@@ -1846,8 +1883,8 @@ TEST_CASE("death restart: the protection is dropped when the mark is saved clear
         MissionSignal(visit);
         visit.OnSceneCleared();
         visit.OnMissionPlaying();
-        visit.OnScenePlaying(false, false, 0);
-        CHECK(visit.OnScenePlaying(true, false, 0) == ExitGuard::PlayingEffect::SafehousePlaying);
+        visit.OnScenePlaying(PlayingScene::FreelancerMission, 0);
+        CHECK(visit.OnScenePlaying(PlayingScene::Safehouse, 0) == ExitGuard::PlayingEffect::SafehousePlaying);
         CHECK_FALSE(visit.DropRestartProtection());
         CHECK(AllPending(visit));
     }
