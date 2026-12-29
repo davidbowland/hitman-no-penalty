@@ -14,6 +14,7 @@ namespace {
 
 using np::BlockPair;
 using np::ExitGuard;
+using np::PlayingScene;
 
 // The index of a code in the table (it must be there).
 int Index(std::string_view p_Code) {
@@ -155,14 +156,14 @@ TEST_CASE("unalert: taken once in the protected safehouse visit, after the delay
 
     // Not before the safehouse plays (the main menu playing does not count).
     CHECK(guard.TakeUnalert(100'000) == np::kNoUnalert);
-    CHECK(guard.OnScenePlaying(false, true, 1'000) == ExitGuard::PlayingEffect::None);
+    CHECK(guard.OnScenePlaying(PlayingScene::Other, 1'000) == ExitGuard::PlayingEffect::None);
     CHECK(guard.TakeUnalert(100'000) == np::kNoUnalert);
 
-    CHECK(guard.OnScenePlaying(true, false, 10'000) == ExitGuard::PlayingEffect::SafehousePlaying);
+    CHECK(guard.OnScenePlaying(PlayingScene::Safehouse, 10'000) == ExitGuard::PlayingEffect::SafehousePlaying);
     CHECK(guard.TakeUnalert(10'000) == np::kNoUnalert);
     CHECK(guard.TakeUnalert(10'000 + np::kUnalertDelayMs - 1) == np::kNoUnalert);
     // A second playing in the same visit does not move the start.
-    CHECK(guard.OnScenePlaying(true, false, 50'000) == ExitGuard::PlayingEffect::None);
+    CHECK(guard.OnScenePlaying(PlayingScene::Safehouse, 50'000) == ExitGuard::PlayingEffect::None);
     CHECK(guard.PendingUnalert() == sicbo);
 
     CHECK(guard.TakeUnalert(10'000 + np::kUnalertDelayMs) == sicbo);
@@ -194,7 +195,7 @@ TEST_CASE("unalert: only the first block of an exit records the territory") {
     ExitGuard unknown;
     ExitFrom(unknown, np::kUnknownTerritory);
     CHECK(unknown.PendingUnalert() == np::kUnknownTerritory);
-    unknown.OnScenePlaying(true, false, 0);
+    unknown.OnScenePlaying(PlayingScene::Safehouse, 0);
     CHECK(unknown.TakeUnalert(np::kUnalertDelayMs) == np::kUnknownTerritory);
 
     // Negative values other than unknown are unknown too.
@@ -208,7 +209,7 @@ TEST_CASE("unalert: only the first block of an exit records the territory") {
     noBlock.Arm(0);
     noBlock.OnSceneCleared();
     noBlock.OnSceneLoad();
-    noBlock.OnScenePlaying(true, false, 0);
+    noBlock.OnScenePlaying(PlayingScene::Safehouse, 0);
     CHECK(noBlock.PendingUnalert() == np::kNoUnalert);
     CHECK(noBlock.TakeUnalert(100'000) == np::kNoUnalert);
 
@@ -220,23 +221,23 @@ TEST_CASE("unalert: only the first block of an exit records the territory") {
 }
 
 // Dropped with the safehouse bits: the safehouse cleared first (left within
-// the delay), another scene playing first, unload (quitting).
+// the delay), a Freelancer mission playing first, unload (quitting).
 TEST_CASE("unalert: dropped with the safehouse bits") {
     const int sicbo = Index("Sicbo");
 
     ExitGuard left;
     ExitFrom(left, sicbo);
-    left.OnScenePlaying(true, false, 0);
+    left.OnScenePlaying(PlayingScene::Safehouse, 0);
     CHECK(left.OnSafehouseCleared());
     CHECK(left.PendingUnalert() == np::kNoUnalert);
     CHECK(left.TakeUnalert(100'000) == np::kNoUnalert);
     // The next (unprotected) visit gets nothing.
-    CHECK(left.OnScenePlaying(true, false, 200'000) == ExitGuard::PlayingEffect::None);
+    CHECK(left.OnScenePlaying(PlayingScene::Safehouse, 200'000) == ExitGuard::PlayingEffect::None);
     CHECK(left.TakeUnalert(300'000) == np::kNoUnalert);
 
     ExitGuard elsewhere;
     ExitFrom(elsewhere, sicbo);
-    CHECK(elsewhere.OnScenePlaying(false, false, 0) == ExitGuard::PlayingEffect::FlagsCleared);
+    CHECK(elsewhere.OnScenePlaying(PlayingScene::FreelancerMission, 0) == ExitGuard::PlayingEffect::FlagsCleared);
     CHECK(elsewhere.PendingUnalert() == np::kNoUnalert);
 
     ExitGuard unloaded;
@@ -250,7 +251,7 @@ TEST_CASE("unalert: dropped with the safehouse bits") {
 TEST_CASE("unalert: the next exit replaces it") {
     ExitGuard guard;
     ExitFrom(guard, Index("Sicbo"));
-    guard.OnScenePlaying(true, false, 0);
+    guard.OnScenePlaying(PlayingScene::Safehouse, 0);
     CHECK(guard.TakeUnalert(np::kUnalertDelayMs) == Index("Sicbo"));
     guard.OnSafehouseCleared();
 
@@ -261,7 +262,7 @@ TEST_CASE("unalert: the next exit replaces it") {
     guard.OnSceneCleared();
     guard.OnSceneLoad();
     CHECK(guard.TakeUnalert(100'000) == np::kNoUnalert); // the new visit has not played yet
-    guard.OnScenePlaying(true, false, 30'000);
+    guard.OnScenePlaying(PlayingScene::Safehouse, 30'000);
     CHECK(guard.TakeUnalert(30'000 + np::kUnalertDelayMs) == Index("Trompo"));
 }
 
@@ -285,7 +286,7 @@ TEST_CASE("unalert: never for a showdown") {
     ExitGuard guard;
     ExitFrom(guard, np::kNoUnalert);
     CHECK(guard.PendingUnalert() == np::kNoUnalert);
-    CHECK(guard.OnScenePlaying(true, false, 0) == ExitGuard::PlayingEffect::SafehousePlaying);
+    CHECK(guard.OnScenePlaying(PlayingScene::Safehouse, 0) == ExitGuard::PlayingEffect::SafehousePlaying);
     CHECK(guard.TakeUnalert(100'000) == np::kNoUnalert);
     CHECK(guard.OnSignal(BlockPair::SafehouseCampaign, false, true, 0).block);
 

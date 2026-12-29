@@ -272,13 +272,13 @@ ExitGuard::Decision ExitGuard::OnSignal(BlockPair p_Pair, bool p_InMission, bool
     return s_Decision;
 }
 
-ExitGuard::PlayingEffect ExitGuard::OnScenePlaying(bool p_IsSafehouse, bool p_IsFrontend, int64_t p_NowMs) {
+ExitGuard::PlayingEffect ExitGuard::OnScenePlaying(PlayingScene p_Scene, int64_t p_NowMs) {
     std::lock_guard s_Lock(m_Mutex);
 
     if (m_SafehousePending.load() == 0)
         return PlayingEffect::None;
 
-    if (p_IsSafehouse) {
+    if (p_Scene == PlayingScene::Safehouse) {
         if (m_InSafehouseVisit)
             return PlayingEffect::None;
 
@@ -287,7 +287,7 @@ ExitGuard::PlayingEffect ExitGuard::OnScenePlaying(bool p_IsSafehouse, bool p_Is
         return PlayingEffect::SafehousePlaying;
     }
 
-    if (p_IsFrontend)
+    if (p_Scene == PlayingScene::Other)
         return PlayingEffect::None;
 
     // The restarted mission: the death's failure mark is still in the save,

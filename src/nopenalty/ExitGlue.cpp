@@ -98,13 +98,18 @@ void NoPenalty::LogDisarm(np::DisarmReason p_Reason) {
               np::DisarmReasonText(p_Reason));
 }
 
-// A scene reached playing. The safehouse's first playing is logged. Any other
-// non-front-end scene ends a guard still Blocking (a restart's teardown) and
-// clears the safehouse bits unless they are a death restart's.
+// A scene reached playing. The safehouse's first playing is logged. A
+// Freelancer mission ends a guard still Blocking (a restart's teardown) and
+// clears the safehouse bits unless they are a death restart's. Any other scene
+// changes nothing.
 void NoPenalty::OnScenePlaying() {
     const int s_PendingUnalert = m_ExitGuard.PendingUnalert();
 
-    if (!m_IsSafehouse.load() && !m_IsFrontend.load()) {
+    const np::PlayingScene s_Scene = m_IsSafehouse.load()         ? np::PlayingScene::Safehouse
+                                     : m_MissionOrTeardown.load() ? np::PlayingScene::FreelancerMission
+                                                                  : np::PlayingScene::Other;
+
+    if (s_Scene == np::PlayingScene::FreelancerMission) {
         if (const np::DisarmReason s_Disarm = m_ExitGuard.OnMissionPlaying(); s_Disarm != np::DisarmReason::None) {
             NoteDisarm(s_Disarm);
             LogTo(np::LogTopic::Exit,
@@ -113,7 +118,7 @@ void NoPenalty::OnScenePlaying() {
         }
     }
 
-    switch (m_ExitGuard.OnScenePlaying(m_IsSafehouse.load(), m_IsFrontend.load(), SteadyNowMs())) {
+    switch (m_ExitGuard.OnScenePlaying(s_Scene, SteadyNowMs())) {
         case np::ExitGuard::PlayingEffect::SafehousePlaying: {
             std::string s_Unalert = "none";
 
@@ -133,8 +138,8 @@ void NoPenalty::OnScenePlaying() {
         }
         case np::ExitGuard::PlayingEffect::FlagsCleared:
             LogTo(np::LogTopic::Exit,
-                  "exit guard: safehouse bits cleared: another scene reached playing before the safehouse");
-            LogDroppedUnalert(s_PendingUnalert, "another scene reached playing before the safehouse");
+                  "exit guard: safehouse bits cleared: a Freelancer mission reached playing before the safehouse");
+            LogDroppedUnalert(s_PendingUnalert, "a Freelancer mission reached playing before the safehouse");
             // Kept until a CpdSet saves the protection: the game still owes
             // this failure's pick.
             if (m_Exit.pendingExitFile.load())
@@ -148,7 +153,10 @@ void NoPenalty::OnScenePlaying() {
             LogTo(np::LogTopic::Exit,
                   "exit guard: safehouse bits kept: the mission restarted after 47's death reached playing");
             break;
-        case np::ExitGuard::PlayingEffect::None: break;
+        case np::ExitGuard::PlayingEffect::None:
+            if (s_Scene == np::PlayingScene::Other && !m_IsFrontend.load() && m_ExitGuard.AnySafehousePending())
+                LogTo(np::LogTopic::Exit, "exit guard: safehouse bits kept: not a Freelancer mission");
+            break;
     }
 }
 
