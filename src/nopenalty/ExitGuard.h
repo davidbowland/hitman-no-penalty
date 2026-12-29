@@ -93,8 +93,8 @@ enum class DisarmReason : uint8_t {
     MissionLeft,  // penalty signals were blocked, then the next scene loaded (other than a death
                   // restart's reload of its mission, OnRestartSceneLoad)
     ModUnload,    // the mod unloaded while Armed or Blocking
-    Restarted,    // penalty signals were blocked, then a mission scene reached playing with no scene
-                  // load in between (or only a death restart's reload): the restart's teardown is over
+    Restarted,    // penalty signals were blocked, then a Freelancer mission reached playing with no
+                  // scene load in between (or only a death restart's reload): the restart's teardown is over
 };
 
 // What the log says after "disarmed (...)".

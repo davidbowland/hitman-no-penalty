@@ -1,9 +1,9 @@
 #include "doctest.h"
 
 #include "ExitGuard.h"
-#include "Scene.h"
 #include "PendingExit.h"
 #include "SafehouseArrival.h"
+#include "Scene.h"
 #include "Territory.h"
 #include "Watch.h"
 
@@ -990,7 +990,7 @@ TEST_CASE("safehouse: the bits wait for the safehouse") {
     ExitGuard guard;
     ExitAfterBlock(guard);
 
-    // The main menu reaching playing does not clear them.
+    // The main menu or a mission outside Freelancer reaching playing does not clear them.
     CHECK(guard.OnScenePlaying(PlayingScene::Other, 0) == ExitGuard::PlayingEffect::None);
     CHECK(AllPending(guard));
     CHECK(guard.OnScenePlaying(PlayingScene::Safehouse, 0) == ExitGuard::PlayingEffect::SafehousePlaying);
@@ -1392,22 +1392,6 @@ TEST_CASE("restored protection: kept through a campaign mission until the safeho
     guard.RestoreSafehouse(SicboIndex(), np::AlertedAtStart::No, true);
     CHECK(play("evergreen", "assembly:/_pro/scenes/missions/paris/scene_peacock_mild_craps.entity", 4'000) ==
           ExitGuard::PlayingEffect::FlagsCleared);
-}
-
-// The same with no game restart in between.
-TEST_CASE("safehouse: an exit's protection is kept through a campaign mission") {
-    ExitGuard guard;
-    ExitAfterBlock(guard);
-
-    CHECK(guard.OnScenePlaying(PlayingScene::Other, 0) == ExitGuard::PlayingEffect::None);
-    CHECK(AllPending(guard));
-    CHECK(guard.OnScenePlaying(PlayingScene::Safehouse, 0) == ExitGuard::PlayingEffect::SafehousePlaying);
-    CHECK(SafehouseSignal(guard, BlockPair::SafehousePick).block);
-
-    // It still lasts one visit.
-    CHECK(guard.OnSafehouseCleared());
-    CHECK(guard.OnScenePlaying(PlayingScene::Safehouse, 0) == ExitGuard::PlayingEffect::None);
-    CHECK_FALSE(SafehouseSignal(guard, BlockPair::SafehousePick).block);
 }
 
 TEST_CASE("restored protection: cleared when a Freelancer mission plays") {
